@@ -9,6 +9,7 @@ const on = (channel) => (cb) => {
 
 contextBridge.exposeInMainWorld("downy", {
   state: call("state"),
+  getSettings: call("settings:get"),
   setSettings: call("settings:set"),
   getSchedule: call("schedule:get"),
   setSchedule: call("schedule:set"),
