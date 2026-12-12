@@ -41,6 +41,7 @@
         "repo": "downy"
       }
     ],
+    "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "dist"
     },
@@ -66,7 +67,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "electron": "^45.4.1",
+    "electron": "^38.8.6",
     "electron-builder": "^26.18.0",
     "eslint": "^10.12.0",
     "fast-check": "4.10.3",
