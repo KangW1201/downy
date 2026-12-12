@@ -72,7 +72,7 @@ h1, p { margin: 0; }
 /* The range of a video to download: two times and its length in words. */
 /* The trimmer, and the frame under its handle shown over the picture while it moves. */
 .clip-row { margin: 2px 0 4px; }
-.pic .screen { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .12s; background: #03030a; }
+.pic .screen { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .12s; background: var(--surface-inset); }
 .pic .screen.on { opacity: 1; }
 
 /* The formats in one row, each with its size. */
@@ -91,7 +91,7 @@ h1, p { margin: 0; }
 }
 .pick[aria-checked="true"] span { color: var(--text-soft); }
 
-.subs { border-radius: 12px; border: 1px solid var(--line); background: #03030a8c; }
+.subs { border-radius: 12px; border: 1px solid var(--line); background: var(--inset-glass); }
 .subs[open] { border-color: var(--line-accent); }
 .subs-sum { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 13px; color: var(--muted); }
 .subs-sum::-webkit-details-marker { display: none; }
@@ -105,10 +105,10 @@ h1, p { margin: 0; }
 .subs-label b { color: var(--text-soft); font-weight: 500; }
 .subs-list { max-height: 130px; overflow-y: auto; padding: 4px 0 6px; border-top: 1px solid var(--line-soft); }
 .subs-list::-webkit-scrollbar { width: 8px; }
-.subs-list::-webkit-scrollbar-thumb { background: #b4aaff26; border-radius: 8px; border: 2px solid #0000; background-clip: padding-box; }
+.subs-list::-webkit-scrollbar-thumb { background: var(--accent-border); border-radius: 8px; border: 2px solid #0000; background-clip: padding-box; }
 .subs-group { padding: 6px 12px 2px; font-size: 11.5px; font-weight: 500; color: var(--faint); }
 .subs-item { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: 13px; color: var(--text-soft); cursor: pointer; }
-.subs-item:hover { background: #b4aaff0d; }
+.subs-item:hover { background: var(--accent-hover-subtle); }
 .subs-item input { width: 15px; height: 15px; flex: none; margin: 0; accent-color: var(--accent); cursor: pointer; }
 
 /* ----------------------------------------------- several downloads, or a batch */

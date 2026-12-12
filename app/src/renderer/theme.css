@@ -80,6 +80,7 @@
   --line: #ffffff12;
   --line-soft: #ffffff0a;
   --line-accent: rgb(from var(--accent-hi) r g b / 12%);
+  --accent-hover-subtle: rgb(from var(--accent-hi) r g b / 5%);
   --accent-hover: rgb(from var(--accent-hi) r g b / 8%);
   --accent-border: rgb(from var(--accent-hi) r g b / 15%);
   --accent-focus: rgb(from var(--accent-hi) r g b / 25%);
@@ -89,6 +90,7 @@
   --s: inset 0 -14px 22px -16px rgb(from var(--accent-glow) r g b / 55%), inset 0 1px 0 #ffffff0a;
   --plate: linear-gradient(90deg, rgb(from var(--accent) r g b / 8%), rgb(from var(--accent-2) r g b / 3%) 60%, transparent),
     color-mix(in srgb, var(--surface-deep) 78%, transparent);
+  --selected-fill: linear-gradient(90deg, rgb(from var(--accent) r g b / 32%), rgb(from var(--accent-2) r g b / 12%)), var(--surface-raised);
   --glow-fill: radial-gradient(100% 60% at 50% 0%, #ffffff1f, #0000 70%),
     linear-gradient(150deg, rgb(from var(--accent) r g b / 50%), rgb(from var(--accent-2) r g b / 15%) 60%, rgb(from var(--accent-shade) r g b / 15%)), var(--surface-raised);
   --glow-edge: inset 0 1px 0 #ffffff26, inset 0 -8px 14px -10px var(--fill-glow), 0 0 0 1px rgb(from var(--accent-hi) r g b / 20%);
