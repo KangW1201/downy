@@ -97,6 +97,12 @@
   --font: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
 }
 
+/* Rose's accent is pink, so its errors move toward coral red to stay apart from it. */
+:root[data-theme="rose"] {
+  --rose: #f05a45;
+  --rose-hi: #ff8f78;
+}
+
 /* Only the original bitmap gets a hue shift. Screen blending carries the
    theme's dark base through the black pixels without moving the pattern. */
 .sky-art {

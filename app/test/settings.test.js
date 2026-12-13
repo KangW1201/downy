@@ -60,6 +60,16 @@ test("unknown or malformed saved themes fall back to original", (t) => {
   }
 });
 
+test("set ignores a theme Downy doesn't have and keeps the current one", (t) => {
+  const dir = tempDir(t);
+  const s = new Settings(dir);
+  s.set({ theme: "rose" });
+  for (const theme of ["emerald", "", null, 7, { name: "ice" }]) {
+    assert.equal(s.set({ theme }).theme, "rose");
+  }
+  assert.equal(new Settings(dir).get().theme, "rose");
+});
+
 test("set clamps numbers, coerces booleans and drops unknown keys", (t) => {
   const dir = tempDir(t);
   const s = new Settings(dir);

@@ -525,10 +525,15 @@ function fit() {
 (async function init() {
   paintIcons();
   new ResizeObserver(fit).observe(document.body);
+  // Listen before asking, so a theme change made while the prompt loads isn't lost.
+  let themeUpdated = false;
+  downy.onSettings(({ theme }) => {
+    themeUpdated = true;
+    document.documentElement.dataset.theme = theme;
+  });
   const res = await downy.promptGet();
   if (!res.ok) return showError(res.error);
-  document.documentElement.dataset.theme = res.data.theme;
-  downy.onSettings(({ theme }) => { document.documentElement.dataset.theme = theme; });
+  if (!themeUpdated) document.documentElement.dataset.theme = res.data.theme;
   update(res.data);
   downy.onPrompt(update);
   downy.onSchedule(applyScheduleLabel);
