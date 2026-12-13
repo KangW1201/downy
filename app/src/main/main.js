@@ -341,11 +341,12 @@ if (!app.requestSingleInstanceLock()) {
       n.on("click", () => show(manager.batchJobs(b.id)[0]?.id));
       n.show();
     });
-    settings.on("change", () => {
+    settings.on("change", (next) => {
       applyLogin();
       manager.sweepParts(); // the download folder may have changed
       manager.schedule();
-      win?.webContents.send("settings", settings.get());
+      win?.webContents.send("settings", next);
+      countdownWin?.webContents.send("settings", next);
     });
 
     try {
@@ -405,6 +406,7 @@ if (!app.requestSingleInstanceLock()) {
     update: updater.state,
     maximized: win?.isMaximized() || false,
   }));
+  handle("settings:get", () => settings.get());
   handle("settings:set", (patch) => settings.set(patch));
   handle("schedule:get", () => scheduler.get());
   handle("schedule:set", (patch) => scheduler.set(patch));

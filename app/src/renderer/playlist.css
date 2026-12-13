@@ -12,12 +12,12 @@
   background: var(--plate); border: 1px solid var(--line-soft); box-shadow: inset 0 1px 0 #ffffff0a;
 }
 .pl-list::-webkit-scrollbar { width: 8px; }
-.pl-list::-webkit-scrollbar-thumb { background: #b4aaff26; border-radius: 8px; border: 2px solid #0000; background-clip: padding-box; }
+.pl-list::-webkit-scrollbar-thumb { background: var(--accent-border); border-radius: 8px; border: 2px solid #0000; background-clip: padding-box; }
 .pl-row {
   display: grid; grid-template-columns: 16px 64px minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
   min-height: 46px; padding: 5px 14px 5px 12px; font-size: 13px; color: var(--text); cursor: pointer;
 }
-.pl-row:hover { background: #b4aaff0d; }
+.pl-row:hover { background: var(--accent-hover-subtle); }
 .pl-row:has(.pl-check:not(:checked)) { color: var(--faint); }
 .pl-row:has(.pl-check:not(:checked)) img { opacity: .45; }
 .pl-row img { width: 64px; height: 36px; object-fit: cover; border-radius: 6px; background: var(--track); }
@@ -28,9 +28,9 @@
 /* .composer input styles the link field, so the check box undoes its grid area and size. */
 .composer .pl-check {
   grid-area: auto; appearance: none; position: relative; width: 16px; height: 16px; margin: 0; padding: 0; border-radius: 5px;
-  border: 1.5px solid #ffffff38; background: #03030a8c; cursor: pointer;
+  border: 1.5px solid #ffffff38; background: var(--inset-glass); cursor: pointer;
 }
-.pl-row:hover .pl-check:not(:checked) { border-color: #b4aaff80; }
+.pl-row:hover .pl-check:not(:checked) { border-color: rgb(from var(--accent-hi) r g b / 50%); }
 .composer .pl-check:checked { border-color: #0000; background: var(--glow-fill); box-shadow: var(--glow-edge); }
 .composer .pl-check:checked::after {
   content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px;

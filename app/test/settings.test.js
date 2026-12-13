@@ -15,6 +15,7 @@ test("a first start uses the defaults and still needs the welcome screen", (t) =
   const s = new Settings(tempDir(t));
   const v = s.get();
   assert.equal(v.onboarded, false);
+  assert.equal(v.theme, "original");
   assert.equal(v.connections, 8);
   assert.equal(v.maxActive, 3);
   assert.ok(path.isAbsolute(v.downloadDir));
@@ -37,7 +38,36 @@ test("a blank saved download folder falls back to the default", (t) => {
 test("a broken settings file falls back to the defaults", (t) => {
   const dir = tempDir(t);
   fs.writeFileSync(path.join(dir, "settings.json"), "{ not json");
-  assert.equal(new Settings(dir).get().connections, 8);
+  const v = new Settings(dir).get();
+  assert.equal(v.connections, 8);
+  assert.equal(v.theme, "original");
+});
+
+test("a selected theme survives restart", (t) => {
+  const dir = tempDir(t);
+  const s = new Settings(dir);
+  for (const theme of ["ice", "rose"]) {
+    s.set({ theme });
+    assert.equal(new Settings(dir).get().theme, theme);
+  }
+});
+
+test("unknown or malformed saved themes fall back to original", (t) => {
+  const dir = tempDir(t);
+  for (const theme of ["emerald", "   ", null, 7, { name: "ice" }]) {
+    fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ theme }));
+    assert.equal(new Settings(dir).get().theme, "original");
+  }
+});
+
+test("set ignores a theme Downy doesn't have and keeps the current one", (t) => {
+  const dir = tempDir(t);
+  const s = new Settings(dir);
+  s.set({ theme: "rose" });
+  for (const theme of ["emerald", "", null, 7, { name: "ice" }]) {
+    assert.equal(s.set({ theme }).theme, "rose");
+  }
+  assert.equal(new Settings(dir).get().theme, "rose");
 });
 
 test("set clamps numbers, coerces booleans and drops unknown keys", (t) => {

@@ -52,7 +52,15 @@ async function cancel() {
   document.addEventListener("dragover", (e) => e.preventDefault());
   document.addEventListener("drop", (e) => e.preventDefault());
 
+  let settingsUpdated = false;
+  downy.onSettings(({ theme }) => {
+    settingsUpdated = true;
+    document.documentElement.dataset.theme = theme;
+  });
   downy.onSchedule(applySchedule);
+  downy.getSettings().then((res) => {
+    if (res.ok && !settingsUpdated) document.documentElement.dataset.theme = res.data.theme;
+  });
   const res = await downy.getSchedule();
   if (res.ok) applySchedule(res.data);
 })();
