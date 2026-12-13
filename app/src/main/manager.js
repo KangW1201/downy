@@ -899,6 +899,34 @@ class Manager extends EventEmitter {
     return { batch, added: drafts.length, failed };
   }
 
+  // Links picked in the paste picker: [{ url, name, kind, videoId, thumbnail }]. A YouTube video is drafted
+  // like a playlist video, at qualityId, into YouTube/<format> with no playlist folder, so adding it asks
+  // YouTube nothing. Any other link is checked, 6 at a time, like addLinks. The ones that work are added
+  // as one batch in the pasted order, and the ones that fail are listed with the reason.
+  async addPasted(items, { qualityId = "v1080", schedule = false } = {}) {
+    const videos = items.filter((l) => l.kind === "video");
+    if (videos.length && !quality(qualityId)) throw new Error("That quality is not available");
+    const fileItems = items.filter((l) => l.kind !== "video");
+    const checked = await eachLimited(fileItems, 6, (l) => this.draftFile({ url: l.url }));
+    const drafts = [];
+    const failed = [];
+    let f = 0;
+    for (const l of items) {
+      if (l.kind === "video") {
+        drafts.push(this.draftEntry({ id: l.videoId, url: l.url, title: l.name || l.url, duration: 0, thumbnail: l.thumbnail }, qualityId, ""));
+        continue;
+      }
+      const r = checked[f++];
+      if (r.ok) drafts.push(r.value);
+      else failed.push({ name: l.name || l.url, error: r.error });
+    }
+    if (!drafts.length) {
+      throw new Error(failed.length === 1 ? failed[0].error : `None of the ${failed.length} links could be downloaded. The first one says: ${failed[0]?.error}`);
+    }
+    const { batch } = this.commitBatch(drafts, { schedule }, "all");
+    return { batch, added: drafts.length, failed };
+  }
+
   _pauseJob(j) {
     delete j.onSchedule; // pausing by hand takes the file off the schedule
     if (j.status === "queued" || j.status === "scheduled") j.status = "paused";
