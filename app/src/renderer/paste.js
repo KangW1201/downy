@@ -10,6 +10,10 @@
   // Only the newest paste may open the picker.
   let request = 0;
 
+  window.cancelPaste = () => {
+    request++;
+  };
+
   // `one`, when given, takes the link instead of the picker when the text holds only one.
   window.openPaste = async (text, one) => {
     const req = ++request;
@@ -109,8 +113,15 @@
     const paintCount = () => {
       const k = pk.picked.size;
       count.textContent = `${k} of ${n} picked` + (pk.have.size ? `, ${pk.have.size} you already have` : "");
+      if (pk.busy) {
+        go.textContent = pk.busyLabel || `Checking ${links(k)}`;
+        go.disabled = true;
+        cancel.disabled = true;
+        return;
+      }
       go.textContent = k ? `${state.scheduleMode ? "Schedule" : "Download"} ${links(k)}` : "Pick links to download";
       go.disabled = !k;
+      cancel.disabled = false;
     };
     const paintChips = () => {
       for (const [id, b] of chips) b.setAttribute("aria-pressed", String(id === pk.quality));
@@ -129,17 +140,18 @@
     none.onclick = () => pickAll(false);
     cancel.onclick = closePicker;
     go.onclick = async () => {
-      if (!pk.picked.size) return;
-      go.disabled = true;
-      cancel.disabled = true;
+      if (!pk.picked.size || pk.busy) return;
       // In pasted order, which is the order the batch runs in.
       const picked = ps.entries.filter((e) => pk.picked.has(e.id)).map(({ kind, url, name, videoId, thumbnail }) => ({ kind, url, name, videoId, thumbnail }));
       const files = picked.filter((e) => e.kind !== "video").length;
-      go.textContent = `Checking ${links(picked.length)}`;
+      pk.busy = true;
+      pk.busyLabel = `Checking ${links(picked.length)}`;
+      paintCount();
       if (files) setHint(`Checking ${files === 1 ? "the link" : `${files} links`}`, false, "loader");
       const res = await downy.downloadPaste(picked, pk.quality, state.scheduleMode);
+      pk.busy = false;
+      pk.busyLabel = "";
       if (!res.ok) {
-        cancel.disabled = false;
         setHint(res.error, true, "alert");
         return paintCount();
       }

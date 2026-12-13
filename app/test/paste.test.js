@@ -33,8 +33,14 @@ test("extractUrls trims punctuation after a link but keeps brackets the link ope
   assert.deepEqual(extractUrls("https://en.wikipedia.org/wiki/Foo_(bar), https://a.example/q?k=[1]"), [
     "https://en.wikipedia.org/wiki/Foo_(bar)", "https://a.example/q?k=[1]",
   ]);
-  // A link inside a link's query stays part of it.
+  // A link inside a link's query stays part of it, while a colon or period before a link still starts one.
   assert.deepEqual(extractUrls("https://r.example/go?to=https://a.example/x.zip"), ["https://r.example/go?to=https://a.example/x.zip"]);
+  assert.deepEqual(extractUrls("Mirror:https://a.example/x.zip 1.https://a.example/y.zip"), [
+    "https://a.example/x.zip", "https://a.example/y.zip",
+  ]);
+  assert.deepEqual(extractUrls("ダウンロード：https://a.example/x.zip。次「https://a.example/y.zip」"), [
+    "https://a.example/x.zip", "https://a.example/y.zip",
+  ]);
 });
 
 test("extractUrls drops #parts and repeats and caps the list", () => {

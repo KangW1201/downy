@@ -102,13 +102,13 @@ function parseGrab(page, links) {
 
 // ----------------------------------------------------------------- pasted links
 
-// A link starts at http:// or https:// unless it follows a character that can sit inside a link,
-// so "?u=https://..." stays one link and "a.zip,https://..." is two.
+// A link starts at http:// or https:// unless it sits inside another link's query or path,
+// so "?u=https://..." stays one link while "Mirror:https://..." and "1.https://..." still split.
 const URL_START = /https?:\/\//gi;
-const INSIDE_URL = /[\w=&?/%.:+~#-]/;
-const URL_STOP = /[\s<>"'`]/;
-const TRAILING = ".,;:!?*([{";
-const CLOSING = { ")": "(", "]": "[", "}": "{" };
+const INSIDE_URL = /[=&?/%]/;
+const URL_STOP = /[\s<>"'`。、！？，；：「」『』【】《》〈〉（）]/;
+const TRAILING = ".,;:!?*([{。、！？，；：";
+const CLOSING = { ")": "(", "]": "[", "}": "{", "）": "（", "」": "「", "』": "『", "】": "【", "》": "《", "〉": "〈" };
 const count = (s, c) => s.split(c).length - 1;
 
 // Drops what a sentence, a list or Markdown puts after a link: a full stop, a comma, or a bracket

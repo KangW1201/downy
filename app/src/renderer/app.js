@@ -1826,10 +1826,10 @@ function defaultHint() {
 }
 
 // How many links pasted text holds, counted the way the main process splits them: a link inside
-// another one, like "?u=https://...", is not counted.
+// another one's query or path, like "?u=https://...", is not counted.
 function linkCount(text) {
   let n = 0;
-  for (const m of text.matchAll(/https?:\/\//gi)) if (!m.index || !/[\w=&?/%.:+~#-]/.test(text[m.index - 1])) n++;
+  for (const m of text.matchAll(/https?:\/\//gi)) if (!m.index || !/[=&?/%]/.test(text[m.index - 1])) n++;
   return n;
 }
 
@@ -2525,7 +2525,7 @@ function wire() {
       $("url").focus();
       return;
     }
-    if (linkCount(url) > 1) openPaste(url);
+    if (linkCount(url) > 1) openPaste(url, takeLink);
     else if (isYoutube(url)) getFormats(url);
     else addFile(url);
   });
@@ -2542,6 +2542,7 @@ function wire() {
 
   // Pasting a YouTube link anywhere fills the box and reads its formats.
   const takeLink = (text) => {
+    cancelPaste();
     $("url").value = text;
     if (isYoutube(text)) getFormats(text);
     else if (isZipLink(text)) checkZip(text);
@@ -2553,10 +2554,11 @@ function wire() {
   // Text with several links opens the paste picker. One link works as before.
   const takeText = (raw) => {
     const text = raw.trim();
-    // openPaste hands the text back to takeLink when it holds one link after all, like the same link twice.
+    // openPaste hands the text back to takeLink when it holds one link after all, like the same link twice
+    // or a link with surrounding words.
     if (linkCount(text) > 1) openPaste(text, takeLink);
-    else if (/^https?:\/\//i.test(text)) takeLink(text);
-    else if (linkCount(text) === 1) openPaste(text, takeLink); // a link with words around it, like in a text file
+    else if (/^https?:\/\/\S+$/i.test(text)) takeLink(text);
+    else if (linkCount(text) === 1) openPaste(text, takeLink);
   };
   document.addEventListener("paste", (e) => {
     if (e.target.closest("input") && e.target.id !== "url") return;

@@ -14,7 +14,7 @@ const { Installer } = require("./installer");
 const { Prompts } = require("./prompt");
 const { parseClip } = require("./clip");
 const { readZip, zipView, chooseEntries } = require("./zip");
-const { parsePaste } = require("./grab");
+const { parsePaste, MAX_LINKS } = require("./grab");
 const subtitles = require("./subtitles");
 const { fromApp, lockDown } = require("./guard");
 const { testVar } = require("./dev");
@@ -539,7 +539,7 @@ if (!app.requestSingleInstanceLock()) {
   // The links picked in the paste picker, in the pasted order. qualityId is for the YouTube videos among them.
   handle("paste:download", async (items, qualityId, schedule) => {
     if (!Array.isArray(items) || !items.length) throw new Error("Pick at least one link");
-    const links = items.map((l) => {
+    const links = items.slice(0, MAX_LINKS).map((l) => {
       if (!l || typeof l !== "object" || !isHttpUrl(l.url)) throw new Error("Downy can only download http and https links");
       const video = l.kind === "video" && singleVideoId(l.url);
       return video
