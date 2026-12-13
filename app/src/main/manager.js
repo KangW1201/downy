@@ -877,10 +877,19 @@ class Manager extends EventEmitter {
     } catch {
       throw new Error("The downloaded file is no longer on disk");
     }
+    const realPath = async (p) => {
+      try {
+        return await (fs.promises.realpath.native ? fs.promises.realpath.native(p) : fs.promises.realpath(p));
+      } catch {
+        return path.resolve(p);
+      }
+    };
     const norm = (p) => p.replace(/^\\\\\?\\/, "").toLowerCase();
-    const blocked = [process.env.WINDIR, process.env.SystemRoot, process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramData]
-      .filter(Boolean)
-      .map((d) => norm(path.resolve(d)));
+    const blocked = (await Promise.all(
+      [process.env.WINDIR, process.env.SystemRoot, process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramData]
+        .filter(Boolean)
+        .map((d) => realPath(d)),
+    )).map(norm);
     const srcNorm = norm(realSrc);
     if (blocked.some((d) => srcNorm === d || srcNorm.startsWith(d + path.sep))) {
       throw new Error("Downy cannot import system files");
