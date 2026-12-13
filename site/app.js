@@ -401,6 +401,7 @@
       morphText(heroPauseText, "Pause");
       heroPauseIcon.innerHTML = ICON_PATHS.pause;
       initHeroSim(btn.dataset.simPreset, true);
+      ensureLoop();
     });
   }
 
