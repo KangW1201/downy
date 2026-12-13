@@ -1,0 +1,670 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T20:37:00Z",
+  "title": "Design System: Downy",
+  "extensions": {
+    "colorMeta": {
+      "nyx-violet": {
+        "role": "primary",
+        "displayName": "Nyx Violet",
+        "canonical": "oklch(64% 0.145 283)",
+        "tonalRamp": [
+          "oklch(15% 0.065 283)",
+          "oklch(26% 0.105 283)",
+          "oklch(38% 0.135 283)",
+          "oklch(50% 0.145 283)",
+          "oklch(62% 0.145 283)",
+          "oklch(74% 0.125 283)",
+          "oklch(85% 0.085 283)",
+          "oklch(95% 0.03 283)"
+        ]
+      },
+      "aurora-periwinkle": {
+        "role": "primary",
+        "displayName": "Aurora Periwinkle",
+        "canonical": "oklch(66% 0.175 268)",
+        "tonalRamp": [
+          "oklch(15% 0.07 268)",
+          "oklch(26% 0.115 268)",
+          "oklch(38% 0.155 268)",
+          "oklch(50% 0.175 268)",
+          "oklch(62% 0.175 268)",
+          "oklch(74% 0.14 268)",
+          "oklch(85% 0.085 268)",
+          "oklch(95% 0.03 268)"
+        ]
+      },
+      "starlight-lavender": {
+        "role": "primary",
+        "displayName": "Starlight Lavender",
+        "canonical": "oklch(77% 0.125 284)",
+        "tonalRamp": [
+          "oklch(15% 0.055 284)",
+          "oklch(26% 0.095 284)",
+          "oklch(38% 0.12 284)",
+          "oklch(50% 0.125 284)",
+          "oklch(62% 0.125 284)",
+          "oklch(74% 0.125 284)",
+          "oklch(85% 0.09 284)",
+          "oklch(95% 0.03 284)"
+        ]
+      },
+      "mist-lavender": {
+        "role": "primary",
+        "displayName": "Mist Lavender",
+        "canonical": "oklch(92% 0.04 285)",
+        "tonalRamp": [
+          "oklch(15% 0.025 285)",
+          "oklch(26% 0.035 285)",
+          "oklch(38% 0.04 285)",
+          "oklch(50% 0.04 285)",
+          "oklch(62% 0.04 285)",
+          "oklch(74% 0.04 285)",
+          "oklch(85% 0.04 285)",
+          "oklch(95% 0.025 285)"
+        ]
+      },
+      "indigo-glow": {
+        "role": "primary",
+        "displayName": "Indigo Glow",
+        "canonical": "oklch(58% 0.215 282)",
+        "tonalRamp": [
+          "oklch(15% 0.08 282)",
+          "oklch(26% 0.14 282)",
+          "oklch(38% 0.19 282)",
+          "oklch(50% 0.215 282)",
+          "oklch(62% 0.205 282)",
+          "oklch(74% 0.155 282)",
+          "oklch(85% 0.09 282)",
+          "oklch(95% 0.03 282)"
+        ]
+      },
+      "deep-violet": {
+        "role": "primary",
+        "displayName": "Deep Violet",
+        "canonical": "oklch(42% 0.195 278)",
+        "tonalRamp": [
+          "oklch(15% 0.08 278)",
+          "oklch(26% 0.135 278)",
+          "oklch(38% 0.185 278)",
+          "oklch(50% 0.195 278)",
+          "oklch(62% 0.175 278)",
+          "oklch(74% 0.13 278)",
+          "oklch(85% 0.08 278)",
+          "oklch(95% 0.028 278)"
+        ]
+      },
+      "segment-start": {
+        "role": "primary",
+        "displayName": "Segment Start",
+        "canonical": "oklch(59% 0.185 279)",
+        "tonalRamp": [
+          "oklch(15% 0.075 279)",
+          "oklch(26% 0.125 279)",
+          "oklch(38% 0.165 279)",
+          "oklch(50% 0.185 279)",
+          "oklch(62% 0.18 279)",
+          "oklch(74% 0.14 279)",
+          "oklch(85% 0.085 279)",
+          "oklch(95% 0.03 279)"
+        ]
+      },
+      "segment-end": {
+        "role": "primary",
+        "displayName": "Segment End",
+        "canonical": "oklch(74% 0.14 283)",
+        "tonalRamp": [
+          "oklch(15% 0.06 283)",
+          "oklch(26% 0.105 283)",
+          "oklch(38% 0.135 283)",
+          "oklch(50% 0.14 283)",
+          "oklch(62% 0.14 283)",
+          "oklch(74% 0.14 283)",
+          "oklch(85% 0.09 283)",
+          "oklch(95% 0.03 283)"
+        ]
+      },
+      "segment-complete": {
+        "role": "primary",
+        "displayName": "Segment Complete",
+        "canonical": "oklch(50% 0.165 279)",
+        "tonalRamp": [
+          "oklch(15% 0.065 279)",
+          "oklch(26% 0.115 279)",
+          "oklch(38% 0.15 279)",
+          "oklch(50% 0.165 279)",
+          "oklch(62% 0.155 279)",
+          "oklch(74% 0.125 279)",
+          "oklch(85% 0.08 279)",
+          "oklch(95% 0.028 279)"
+        ]
+      },
+      "ice-cyan": {
+        "role": "primary",
+        "displayName": "Ice Cyan",
+        "canonical": "oklch(70% 0.115 232)",
+        "tonalRamp": [
+          "oklch(15% 0.04 232)",
+          "oklch(26% 0.065 232)",
+          "oklch(38% 0.09 232)",
+          "oklch(50% 0.105 232)",
+          "oklch(62% 0.115 232)",
+          "oklch(74% 0.11 232)",
+          "oklch(85% 0.075 232)",
+          "oklch(95% 0.025 232)"
+        ]
+      },
+      "ice-surface": {
+        "role": "neutral",
+        "displayName": "Ice Surface",
+        "canonical": "oklch(20% 0.03 235)",
+        "tonalRamp": [
+          "oklch(15% 0.025 235)",
+          "oklch(26% 0.03 235)",
+          "oklch(38% 0.03 235)",
+          "oklch(50% 0.03 235)",
+          "oklch(62% 0.028 235)",
+          "oklch(74% 0.025 235)",
+          "oklch(85% 0.018 235)",
+          "oklch(95% 0.01 235)"
+        ]
+      },
+      "rose-petal": {
+        "role": "primary",
+        "displayName": "Rose Petal",
+        "canonical": "oklch(66% 0.135 350)",
+        "tonalRamp": [
+          "oklch(15% 0.05 350)",
+          "oklch(26% 0.085 350)",
+          "oklch(38% 0.115 350)",
+          "oklch(50% 0.135 350)",
+          "oklch(62% 0.135 350)",
+          "oklch(74% 0.115 350)",
+          "oklch(85% 0.075 350)",
+          "oklch(95% 0.025 350)"
+        ]
+      },
+      "rose-surface": {
+        "role": "neutral",
+        "displayName": "Rose Surface",
+        "canonical": "oklch(19% 0.035 345)",
+        "tonalRamp": [
+          "oklch(15% 0.03 345)",
+          "oklch(26% 0.035 345)",
+          "oklch(38% 0.035 345)",
+          "oklch(50% 0.035 345)",
+          "oklch(62% 0.03 345)",
+          "oklch(74% 0.025 345)",
+          "oklch(85% 0.018 345)",
+          "oklch(95% 0.01 345)"
+        ]
+      },
+      "mint-complete": {
+        "role": "secondary",
+        "displayName": "Mint Complete",
+        "canonical": "oklch(83% 0.085 165)",
+        "tonalRamp": [
+          "oklch(15% 0.03 165)",
+          "oklch(26% 0.05 165)",
+          "oklch(38% 0.07 165)",
+          "oklch(50% 0.08 165)",
+          "oklch(62% 0.085 165)",
+          "oklch(74% 0.085 165)",
+          "oklch(85% 0.08 165)",
+          "oklch(95% 0.03 165)"
+        ]
+      },
+      "amber-pause": {
+        "role": "secondary",
+        "displayName": "Amber Pause",
+        "canonical": "oklch(82% 0.105 80)",
+        "tonalRamp": [
+          "oklch(15% 0.035 80)",
+          "oklch(26% 0.055 80)",
+          "oklch(38% 0.075 80)",
+          "oklch(50% 0.095 80)",
+          "oklch(62% 0.105 80)",
+          "oklch(74% 0.105 80)",
+          "oklch(85% 0.095 80)",
+          "oklch(95% 0.035 80)"
+        ]
+      },
+      "rose-retry": {
+        "role": "secondary",
+        "displayName": "Rose Retry",
+        "canonical": "oklch(63% 0.155 356)",
+        "tonalRamp": [
+          "oklch(15% 0.055 356)",
+          "oklch(26% 0.095 356)",
+          "oklch(38% 0.13 356)",
+          "oklch(50% 0.155 356)",
+          "oklch(62% 0.155 356)",
+          "oklch(74% 0.125 356)",
+          "oklch(85% 0.08 356)",
+          "oklch(95% 0.025 356)"
+        ]
+      },
+      "rose-retry-hi": {
+        "role": "secondary",
+        "displayName": "Rose Retry Highlight",
+        "canonical": "oklch(78% 0.115 355)",
+        "tonalRamp": [
+          "oklch(15% 0.045 355)",
+          "oklch(26% 0.08 355)",
+          "oklch(38% 0.105 355)",
+          "oklch(50% 0.115 355)",
+          "oklch(62% 0.115 355)",
+          "oklch(74% 0.115 355)",
+          "oklch(85% 0.085 355)",
+          "oklch(95% 0.028 355)"
+        ]
+      },
+      "sky-void": {
+        "role": "neutral",
+        "displayName": "Sky Void",
+        "canonical": "oklch(0% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(62% 0 0)",
+          "oklch(74% 0 0)",
+          "oklch(85% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "surface-inset": {
+        "role": "neutral",
+        "displayName": "Surface Inset",
+        "canonical": "oklch(11% 0.025 280)",
+        "tonalRamp": [
+          "oklch(15% 0.025 280)",
+          "oklch(26% 0.025 280)",
+          "oklch(38% 0.025 280)",
+          "oklch(50% 0.025 280)",
+          "oklch(62% 0.025 280)",
+          "oklch(74% 0.022 280)",
+          "oklch(85% 0.016 280)",
+          "oklch(95% 0.008 280)"
+        ]
+      },
+      "surface-deep": {
+        "role": "neutral",
+        "displayName": "Surface Deep",
+        "canonical": "oklch(13% 0.035 280)",
+        "tonalRamp": [
+          "oklch(15% 0.035 280)",
+          "oklch(26% 0.035 280)",
+          "oklch(38% 0.035 280)",
+          "oklch(50% 0.035 280)",
+          "oklch(62% 0.032 280)",
+          "oklch(74% 0.028 280)",
+          "oklch(85% 0.02 280)",
+          "oklch(95% 0.01 280)"
+        ]
+      },
+      "surface-base": {
+        "role": "neutral",
+        "displayName": "Surface Base",
+        "canonical": "oklch(15% 0.04 280)",
+        "tonalRamp": [
+          "oklch(15% 0.04 280)",
+          "oklch(26% 0.04 280)",
+          "oklch(38% 0.04 280)",
+          "oklch(50% 0.04 280)",
+          "oklch(62% 0.036 280)",
+          "oklch(74% 0.03 280)",
+          "oklch(85% 0.022 280)",
+          "oklch(95% 0.012 280)"
+        ]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Surface Raised",
+        "canonical": "oklch(18% 0.055 280)",
+        "tonalRamp": [
+          "oklch(15% 0.045 280)",
+          "oklch(26% 0.055 280)",
+          "oklch(38% 0.055 280)",
+          "oklch(50% 0.055 280)",
+          "oklch(62% 0.05 280)",
+          "oklch(74% 0.04 280)",
+          "oklch(85% 0.028 280)",
+          "oklch(95% 0.014 280)"
+        ]
+      },
+      "track-base": {
+        "role": "neutral",
+        "displayName": "Track Base",
+        "canonical": "oklch(22% 0.07 280)",
+        "tonalRamp": [
+          "oklch(15% 0.05 280)",
+          "oklch(26% 0.07 280)",
+          "oklch(38% 0.07 280)",
+          "oklch(50% 0.07 280)",
+          "oklch(62% 0.065 280)",
+          "oklch(74% 0.052 280)",
+          "oklch(85% 0.036 280)",
+          "oklch(95% 0.016 280)"
+        ]
+      },
+      "track-mid": {
+        "role": "neutral",
+        "displayName": "Track Mid",
+        "canonical": "oklch(26% 0.085 280)",
+        "tonalRamp": [
+          "oklch(15% 0.055 280)",
+          "oklch(26% 0.085 280)",
+          "oklch(38% 0.085 280)",
+          "oklch(50% 0.085 280)",
+          "oklch(62% 0.078 280)",
+          "oklch(74% 0.062 280)",
+          "oklch(85% 0.042 280)",
+          "oklch(95% 0.018 280)"
+        ]
+      },
+      "track-strong": {
+        "role": "neutral",
+        "displayName": "Track Strong",
+        "canonical": "oklch(31% 0.105 280)",
+        "tonalRamp": [
+          "oklch(15% 0.06 280)",
+          "oklch(26% 0.095 280)",
+          "oklch(38% 0.105 280)",
+          "oklch(50% 0.105 280)",
+          "oklch(62% 0.095 280)",
+          "oklch(74% 0.075 280)",
+          "oklch(85% 0.05 280)",
+          "oklch(95% 0.02 280)"
+        ]
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "Primary Ink",
+        "canonical": "oklch(96% 0.015 285)",
+        "tonalRamp": [
+          "oklch(15% 0.012 285)",
+          "oklch(26% 0.015 285)",
+          "oklch(38% 0.015 285)",
+          "oklch(50% 0.015 285)",
+          "oklch(62% 0.015 285)",
+          "oklch(74% 0.015 285)",
+          "oklch(85% 0.015 285)",
+          "oklch(95% 0.015 285)"
+        ]
+      },
+      "text-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "oklch(88% 0.035 285)",
+        "tonalRamp": [
+          "oklch(15% 0.02 285)",
+          "oklch(26% 0.03 285)",
+          "oklch(38% 0.035 285)",
+          "oklch(50% 0.035 285)",
+          "oklch(62% 0.035 285)",
+          "oklch(74% 0.035 285)",
+          "oklch(85% 0.035 285)",
+          "oklch(95% 0.02 285)"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(74% 0.04 284)",
+        "tonalRamp": [
+          "oklch(15% 0.025 284)",
+          "oklch(26% 0.035 284)",
+          "oklch(38% 0.04 284)",
+          "oklch(50% 0.04 284)",
+          "oklch(62% 0.04 284)",
+          "oklch(74% 0.04 284)",
+          "oklch(85% 0.035 284)",
+          "oklch(95% 0.018 284)"
+        ]
+      },
+      "text-faint": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "canonical": "oklch(65% 0.045 284)",
+        "tonalRamp": [
+          "oklch(15% 0.025 284)",
+          "oklch(26% 0.038 284)",
+          "oklch(38% 0.045 284)",
+          "oklch(50% 0.045 284)",
+          "oklch(62% 0.045 284)",
+          "oklch(74% 0.042 284)",
+          "oklch(85% 0.032 284)",
+          "oklch(95% 0.016 284)"
+        ]
+      },
+      "pure-white": {
+        "role": "neutral",
+        "displayName": "Pure White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(62% 0 0)",
+          "oklch(74% 0 0)",
+          "oklch(85% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero H1 headline and live primary speed readout."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Major sectional band headings and closing download CTA heading."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Workbench feature titles, ledger headings, and engine callouts."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Technical prose and lead copy constrained to 50ch-68ch measure."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Navigation links, buttons, toggle chips, and compact metadata."
+      },
+      "mono": {
+        "displayName": "Mono / Telemetry",
+        "purpose": "Tabular speeds, byte ranges, filenames, paths, versions, and CLI commands."
+      }
+    },
+    "shadows": [
+      {
+        "name": "primary-glow-edge",
+        "value": "inset 0 1px 0 #ffffff2e, 0 0 0 1px rgb(from var(--accent-hi) r g b / 30%), 0 12px 26px -14px rgb(0 0 0 / 78%)",
+        "purpose": "Primary download CTA rim lighting, tinted hairline outline, and subtle grounding shadow."
+      },
+      {
+        "name": "glass-surface-rim",
+        "value": "inset 0 -18px 28px -20px rgb(from var(--accent-glow) r g b / 42%), inset 0 1px 0 #ffffff12",
+        "purpose": "Translucent glass cards and desktop inputs: bottom ambient accent bounce plus 1px top specular highlight."
+      },
+      {
+        "name": "pill-highlight",
+        "value": "inset 0 1px 0 #ffffff14",
+        "purpose": "Top specular edge on active sliding tab and theme pills inside recessed tracks."
+      },
+      {
+        "name": "sky-text-scrim",
+        "value": "0 4px 28px rgb(0 0 0 / 72%)",
+        "purpose": "Text shadow protecting display headlines rendered directly over the illuminated pixel aurora."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Primary web easing for control states, pill glide settling, theme filter shifts, and work-steal flashes."
+      },
+      {
+        "name": "ease-soft",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Gentle deceleration for blurring character morphs and sky veil transitions."
+      },
+      {
+        "name": "spring-desktop",
+        "value": "cubic-bezier(0.3, 1.45, 0.5, 1)",
+        "purpose": "Desktop Electron micro-overshoot for rolling speed digits, icon pops, and button width morphs."
+      },
+      {
+        "name": "duration-fast",
+        "value": "140ms-160ms",
+        "purpose": "Hover, active press, and border/color feedback on buttons, chips, and nav links."
+      },
+      {
+        "name": "duration-pill",
+        "value": "360ms",
+        "purpose": "Horizontal stretch-and-settle duration for sliding tab and theme switcher pills."
+      },
+      {
+        "name": "duration-steal-flash",
+        "value": "680ms",
+        "purpose": "Amber inset flash highlighting a byte segment split during live work stealing."
+      },
+      {
+        "name": "duration-sky-drift",
+        "value": "28s",
+        "purpose": "Ambient alternating sky bitmap drift; halted completely under prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "desktop-split",
+        "value": "1024px"
+      },
+      {
+        "name": "tablet-nav",
+        "value": "780px"
+      },
+      {
+        "name": "mobile-stack",
+        "value": "480px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Download Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Glowing violet-indigo primary CTA for downloading the latest Windows installer.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg class=\"ds-ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/></svg><span>Download for Windows</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 11px; border: 1px solid transparent; font-family: \"Source Sans 3\", system-ui, sans-serif; font-size: 14.5px; font-weight: 600; color: #ffffff; cursor: pointer; background: radial-gradient(100% 60% at 50% 0%, #ffffff1e, transparent 70%), linear-gradient(150deg, rgb(from var(--accent, #8a7fe8) r g b / 64%), rgb(from var(--accent-2, #6f8cff) r g b / 28%) 60%, rgb(from var(--accent-shade, #4a3cc4) r g b / 34%)), var(--surface-raised, #0f0d2b); box-shadow: inset 0 1px 0 #ffffff2e, 0 0 0 1px rgb(from var(--accent-hi, #b4aaff) r g b / 30%), 0 12px 26px -14px rgb(0 0 0 / 78%); transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary .ds-ic { width: 16px; height: 16px; flex: none; display: block; } .ds-btn-primary:hover { filter: brightness(1.14); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent-hi, #b4aaff); outline-offset: 2px; }"
+    },
+    {
+      "name": "Quiet Glass Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary frosted indigo-glass action button for setup and supporting navigation.",
+      "html": "<button type=\"button\" class=\"ds-btn-quiet\">Setup guide</button>",
+      "css": ".ds-btn-quiet { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 11px; border: 1px solid var(--line-accent, rgb(180 170 255 / 20%)); font-family: \"Source Sans 3\", system-ui, sans-serif; font-size: 14.5px; font-weight: 600; color: var(--text, #f1f0ff); cursor: pointer; background: linear-gradient(120deg, rgb(from var(--accent, #8a7fe8) r g b / 16%), rgb(from var(--accent-2, #6f8cff) r g b / 5%) 55%, transparent), color-mix(in srgb, var(--surface, #0b0a1e) 74%, transparent); backdrop-filter: blur(12px); transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-quiet:hover { background: linear-gradient(90deg, rgb(from var(--accent, #8a7fe8) r g b / 34%), rgb(from var(--accent-2, #6f8cff) r g b / 14%)), var(--surface-raised, #0f0d2b); } .ds-btn-quiet:active { transform: translateY(1px); } .ds-btn-quiet:focus-visible { outline: 2px solid var(--accent-hi, #b4aaff); outline-offset: 2px; }"
+    },
+    {
+      "name": "Speed Cap Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Compact recessed toggle chips for live token-bucket speed caps and output modes.",
+      "html": "<div class=\"ds-chip-group\" role=\"group\" aria-label=\"Speed limit\"><button type=\"button\" class=\"ds-chip\" aria-pressed=\"true\">Unlimited</button><button type=\"button\" class=\"ds-chip\" aria-pressed=\"false\">25 MB/s</button><button type=\"button\" class=\"ds-chip\" aria-pressed=\"false\">10 MB/s</button></div>",
+      "css": ".ds-chip-group { display: inline-flex; flex-wrap: wrap; gap: 6px; } .ds-chip { height: 28px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line, #ffffff16); background: var(--inset-glass, rgb(4 4 16 / 64%)); color: var(--muted, #aba8c7); font-family: \"Source Sans 3\", system-ui, sans-serif; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1), background 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-chip:hover { color: var(--text, #f1f0ff); border-color: var(--line-accent, rgb(180 170 255 / 20%)); } .ds-chip[aria-pressed=\"true\"] { color: var(--text, #f1f0ff); border-color: var(--line-accent, rgb(180 170 255 / 20%)); background: linear-gradient(90deg, rgb(from var(--accent, #8a7fe8) r g b / 34%), rgb(from var(--accent-2, #6f8cff) r g b / 14%)), var(--surface-raised, #0f0d2b); } .ds-chip:focus-visible { outline: 2px solid var(--accent-hi, #b4aaff); outline-offset: 2px; }"
+    },
+    {
+      "name": "Theme Switcher Bar",
+      "kind": "nav",
+      "refersTo": "theme-switch",
+      "description": "Live Original, Ice, and Rose sky theme switcher with crisp 2px-radius swatches.",
+      "html": "<div class=\"ds-theme-switch\" role=\"group\" aria-label=\"Sky theme\"><button type=\"button\" class=\"ds-theme-opt\" aria-pressed=\"true\"><span class=\"ds-swatch ds-swatch-original\" aria-hidden=\"true\"></span><span>Original</span></button><button type=\"button\" class=\"ds-theme-opt\" aria-pressed=\"false\"><span class=\"ds-swatch ds-swatch-ice\" aria-hidden=\"true\"></span><span>Ice</span></button><button type=\"button\" class=\"ds-theme-opt\" aria-pressed=\"false\"><span class=\"ds-swatch ds-swatch-rose\" aria-hidden=\"true\"></span><span>Rose</span></button></div>",
+      "css": ".ds-theme-switch { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--inset-glass, rgb(4 4 16 / 64%)); border: 1px solid var(--line, #ffffff16); } .ds-theme-opt { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted, #aba8c7); font-family: \"Source Sans 3\", system-ui, sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: color 160ms cubic-bezier(0.16, 1, 0.3, 1), background 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-theme-opt:hover { color: var(--text, #f1f0ff); } .ds-theme-opt[aria-pressed=\"true\"] { color: var(--text, #f1f0ff); background: linear-gradient(90deg, rgb(from var(--accent, #8a7fe8) r g b / 34%), rgb(from var(--accent-2, #6f8cff) r g b / 14%)), var(--surface-raised, #0f0d2b); box-shadow: inset 0 1px 0 #ffffff14; } .ds-theme-opt:focus-visible { outline: 2px solid var(--accent-hi, #b4aaff); outline-offset: 2px; } .ds-swatch { width: 8px; height: 8px; border-radius: 2px; flex: none; } .ds-swatch-original { background: #8a7fe8; } .ds-swatch-ice { background: #56a9d5; } .ds-swatch-rose { background: #d970a4; }"
+    },
+    {
+      "name": "Glass Download Row Card",
+      "kind": "card",
+      "refersTo": "panel-glass",
+      "description": "Frosted indigo glass container framing an active transfer row with tabular telemetry.",
+      "html": "<div class=\"ds-panel\"><div class=\"ds-row\"><div class=\"ds-row-icon\" aria-hidden=\"true\"><svg class=\"ds-ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg></div><div class=\"ds-row-main\"><div class=\"ds-row-top\"><span class=\"ds-row-title\">ubuntu-24.04.2-desktop-amd64.iso</span><span class=\"ds-row-pct\">49%</span></div><div class=\"ds-row-meta\">64.8 MB/s · 8 active segments · checkpoint saved</div></div></div></div>",
+      "css": ".ds-panel { padding: 16px; border-radius: 16px; background: linear-gradient(120deg, rgb(from var(--accent, #8a7fe8) r g b / 16%), rgb(from var(--accent-2, #6f8cff) r g b / 5%) 55%, transparent), color-mix(in srgb, var(--surface, #0b0a1e) 84%, #000); border: 1px solid var(--line-accent, rgb(180 170 255 / 20%)); box-shadow: inset 0 1px 0 #ffffff14; backdrop-filter: blur(18px); max-width: 440px; } .ds-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--inset-glass, rgb(4 4 16 / 64%)); border: 1px solid var(--line-soft, #ffffff0c); transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-row:hover { border-color: var(--line-accent, rgb(180 170 255 / 20%)); } .ds-row-icon { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; flex: none; background: rgb(from var(--accent, #8a7fe8) r g b / 16%); color: var(--accent-hi, #b4aaff); } .ds-ic { width: 16px; height: 16px; display: block; } .ds-row-main { flex: 1; min-width: 0; } .ds-row-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .ds-row-title { font-family: \"Source Sans 3\", system-ui, sans-serif; font-size: 14px; font-weight: 600; color: var(--text, #f1f0ff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-row-pct { font-family: \"Chivo Mono\", monospace; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 500; color: var(--accent-ink, #e6e2ff); } .ds-row-meta { margin-top: 3px; font-family: \"Chivo Mono\", monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted, #aba8c7); }"
+    },
+    {
+      "name": "Segmented Progress Bar",
+      "kind": "custom",
+      "refersTo": "segbar",
+      "description": "Signature 8-lane byte-offset bar with 3px pixel-grid overlay, 2px black dividers, and semantic lane states.",
+      "html": "<div class=\"ds-segbar\" role=\"progressbar\" aria-label=\"Segmented download progress\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"64\" tabindex=\"0\"><span class=\"ds-seg ds-seg-full\" style=\"left:0%;width:25%\"><b style=\"width:100%\"></b></span><span class=\"ds-seg ds-seg-live\" style=\"left:25%;width:25%\"><b style=\"width:72%\"></b></span><span class=\"ds-seg ds-seg-live\" style=\"left:50%;width:25%\"><b style=\"width:58%\"></b></span><span class=\"ds-seg ds-seg-retry\" style=\"left:75%;width:25%\"><b style=\"width:28%\"></b></span></div>",
+      "css": ".ds-segbar { position: relative; height: 22px; width: 100%; max-width: 440px; border-radius: 5px; background: var(--track-mid, #1d1a4a); overflow: hidden; transition: filter 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-segbar::after { content: \"\"; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(90deg, #000 1px, transparent 1px), linear-gradient(0deg, #000 1px, transparent 1px); background-size: 3px 3px; background-position: right bottom; } .ds-segbar:hover { filter: brightness(1.08); } .ds-segbar:focus-visible { outline: 2px solid var(--accent-hi, #b4aaff); outline-offset: 2px; } .ds-seg { position: absolute; top: 0; bottom: 0; background: var(--track-strong, #262260); overflow: hidden; } .ds-seg + .ds-seg { border-left: 2px solid #000000; } .ds-seg > b { display: block; height: 100%; } .ds-seg-full > b { background: var(--fill-full, #5d57c9); } .ds-seg-live > b { background: linear-gradient(90deg, var(--fill-start, #6f6cf0), var(--fill-end, #a99fff)); box-shadow: 2px 0 0 var(--accent-ink, #e6e2ff); } .ds-seg-retry > b { background: var(--rose, #e0648f); box-shadow: 2px 0 0 var(--rose-hi, #ff9ebf); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night-Sky Instrument",
+    "overview": "Downy's visual world pairs a nocturnal pixel-aurora backdrop with precision telemetry surfaces. Every screen opens onto a true-black sky grounded by nearest-neighbor pixel artwork (`sky.png`) and translucent deep-indigo glass panels that reveal live download mechanics—segmented byte lanes, work-stealing flashes, and rolling transfer speeds—without loud chrome or marketing clutter.\n\nThe aesthetic balances quiet atmospheric depth with strict engineering legibility. Surfaces stay dark, flat-edged, and softly frosted; accents illuminate only active progress, selected controls, and primary actions; and motion serves exclusively as physical feedback for state changes (a stretching tab pill, blurring text morphs, or a brief amber flash when an idle lane splits a slow segment).\n\nThe system natively supports three live color atmospheres—Original (violet-indigo), Ice (cool cyan), and Rose (magenta-petal)—all driven from the same bitmap via CSS hue rotation and `color-mix()` token derivation so contrast and hierarchy hold constant across themes.",
+    "keyCharacteristics": [
+      "Pure-black pixel-aurora sky canvas (`#000000` with `image-rendering: pixelated` artwork) behind frosted dark glass containers",
+      "Pixel-grid segmented progress instruments (`3px` grid overlay, `2px` black lane dividers) as the visual signature",
+      "Live three-mode theme engine (Original, Ice, Rose) derived from four anchor tokens plus `hue-rotate()`",
+      "Geometric display headings paired with humanist body prose and strict tabular monospace for all live metrics and paths",
+      "Physical, spring-and-ease-out micro-motion that halts cleanly under `prefers-reduced-motion: reduce`"
+    ],
+    "rules": [
+      {
+        "name": "The True-Black Sky Rule",
+        "body": "Surfaces float over pure black (`#000000`) layered with pixelated `sky.png` rather than flat gray backdrops; glass containers earn legibility through translucent indigo tints and subtle backdrop blur rather than opaque slabs.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hue-Safe Semantic Rule",
+        "body": "Semantic hues (`mint-complete`, `amber-pause`, `rose-retry`) communicate only real transfer or verification state. When the Rose theme makes the accent pink, error tokens automatically shift to coral (`#f05a45` / `#ff8f78`) so retry and failure signals never blend into chrome.",
+        "section": "colors"
+      },
+      {
+        "name": "The One-Hue Theme Engine Rule",
+        "body": "Alternate themes (`ice`, `rose`) override only four color anchors (`--accent`, `--accent-2`, `--accent-hi`, `--surface`) plus `--sky-filter`; every derived surface, track, and ink computes via `color-mix()` so contrast ratios stay locked across all three palettes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Telemetry Rule",
+        "body": "Every live metric, percentage, byte offset, filename, release tag, and command uses `Chivo Mono` or `font-variant-numeric: tabular-nums` so continuously updating numbers never shift horizontally.",
+        "section": "typography"
+      },
+      {
+        "name": "The Earned-Heading Rule",
+        "body": "Sections open directly with a balanced `Schibsted Grotesk` heading and plainspoken lead sentence—never decorative uppercase eyebrows, category kickers, or pill tags stacked above headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Instrument-First Rhythm Rule",
+        "body": "Major sections pair direct technical prose with an interactive simulation, byte map, or real recorded walkthrough rather than repeating grids of uniform icon cards.",
+        "section": "layout"
+      },
+      {
+        "name": "The Glass-Over-Drop-Shadow Rule",
+        "body": "Convey elevation with translucent indigo glass (`backdrop-filter: blur(14px–18px)`), `1px` borders, and `inset 0 1px 0` top highlights instead of heavy dark outer box shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do anchor every dark surface over the true-black (`#000000`) pixel-aurora sky using translucent indigo glass (`backdrop-filter: blur(12px–18px)`) and `1px` hairline borders.",
+      "Do keep `image-rendering: pixelated` on `sky.png` and `icon.png`, and keep the `3px × 3px` black pixel grid (`--grid-pat`) over segmented progress bars.",
+      "Do use `Chivo Mono` or `font-variant-numeric: tabular-nums` for every live speed, byte offset, percentage, filename, path, version tag, and command.",
+      "Do route all alternate theme colors through the four base theme tokens (`--accent`, `--accent-2`, `--accent-hi`, `--surface`) and `color-mix()` so Original, Ice, and Rose stay balanced—and shift `--rose` errors to coral (`#f05a45`) under Rose.",
+      "Do preserve `2px solid var(--accent-hi)` (`2px` offset) `:focus-visible` rings on all interactive elements and honor `@media (prefers-reduced-motion: reduce)` by halting continuous animations and collapsing transitions."
+    ],
+    "donts": [
+      "Don't place decorative uppercase eyebrows, category kickers, or promotional pill tags above section headings (violates The Earned-Heading Rule).",
+      "Don't replace translucent glass panels and `1px` inner rims with opaque flat gray cards or heavy blurred outer drop shadows.",
+      "Don't use `mint-complete`, `amber-pause`, or `rose-retry` for purely decorative accents; keep them exclusively for completion, pause/steal/duplicate warnings, and retry/error states.",
+      "Don't hardcode theme-specific hex values inside component rules when `color-mix()` or theme variables can derive them automatically across Original, Ice, and Rose.",
+      "Don't blur or smooth-scale pixel-art assets (`sky.png`, `icon.png`) or substitute circular neon dots for Downy's crisp `2px`-radius status squares and swatches."
+    ]
+  }
+}

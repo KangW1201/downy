@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en" data-theme="original">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Downy — Multi-connection download manager for Windows</title>
+  <meta name="description" content="An open-source Windows download manager with 8-connection work stealing, crash-safe 1-second resume checkpoints, Chrome handover, lossless video trimming, and selective ZIP downloads.">
+  <meta property="og:title" content="Downy — Multi-connection download manager for Windows">
+  <meta property="og:description" content="Splits files across connections with live work stealing, resumes through crashes and restarts, and takes over Chrome downloads, videos, playlists, and ZIP archives.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500&family=Schibsted+Grotesk:wght@600;700;800&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="sky" aria-hidden="true">
+    <div class="sky-art"></div>
+    <div class="sky-horizon"></div>
+  </div>
+
+  <header class="topbar" id="top">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top" aria-label="Downy home">
+        <img class="brand-icon" src="assets/icon.png" alt="" width="24" height="24">
+        <span class="brand-name">Downy</span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="#engine">Engine</a>
+        <a href="#media">Media &amp; ZIP</a>
+        <a href="#details">Capabilities</a>
+        <a href="#setup">Setup</a>
+      </nav>
+
+      <div class="topbar-end">
+        <div class="theme-switch" id="themeSwitch" role="group" aria-label="Sky theme">
+          <button type="button" class="theme-opt" data-theme-pick="original" aria-pressed="true" aria-label="Original theme">
+            <span class="swatch swatch-original" aria-hidden="true"></span>
+            <span>Original</span>
+          </button>
+          <button type="button" class="theme-opt" data-theme-pick="ice" aria-pressed="false" aria-label="Ice theme">
+            <span class="swatch swatch-ice" aria-hidden="true"></span>
+            <span>Ice</span>
+          </button>
+          <button type="button" class="theme-opt" data-theme-pick="rose" aria-pressed="false" aria-label="Rose theme">
+            <span class="swatch swatch-rose" aria-hidden="true"></span>
+            <span>Rose</span>
+          </button>
+        </div>
+
+        <a class="icon-link" href="https://github.com/konik-yt/downy" target="_blank" rel="noopener noreferrer" aria-label="Downy repository on GitHub">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/>
+            <path d="M9 18c-4.51 2-5-2-7-2"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="heroHeading">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1 id="heroHeading">Split every download across eight lanes. Never lose a byte.</h1>
+          <p class="hero-lead">
+            Downy is a free, open-source download manager for Windows with a bundled Chrome extension. It pulls files in parallel Range segments with live work stealing, checkpoints offsets to disk every second, and handles videos, clips, playlists, and remote ZIP archives from one calm window.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" id="heroDownloadBtn" href="https://github.com/konik-yt/downy/releases/latest">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>
+              </svg>
+              <span id="heroDownloadLabel">Download for Windows</span>
+            </a>
+            <a class="btn btn-quiet" href="#setup">Setup guide</a>
+            <a class="btn btn-ghost" href="https://github.com/konik-yt/downy" target="_blank" rel="noopener noreferrer">GitHub</a>
+          </div>
+
+          <dl class="hero-facts" aria-label="Release details">
+            <div>
+              <dt>Latest release</dt>
+              <dd class="mono" id="releaseVersion">v3.4.1</dd>
+            </div>
+            <div>
+              <dt>Platform</dt>
+              <dd>Windows 10 / 11</dd>
+            </div>
+            <div>
+              <dt>Chrome extension</dt>
+              <dd>Bundled locally</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero-stage">
+          <div class="app-window" id="heroSim" aria-label="Interactive simulation of Downy downloading a file across eight segments">
+            <div class="app-titlebar">
+              <div class="app-brand">
+                <img src="assets/icon.png" alt="" width="16" height="16">
+                <span>Downy</span>
+              </div>
+              <div class="app-tabs" id="heroTabs" role="tablist" aria-label="Simulated queue views">
+                <button type="button" class="app-tab" role="tab" aria-selected="true" data-sim-preset="iso">
+                  <span>Active</span>
+                  <span class="tab-n live" id="heroTabCount">1</span>
+                </button>
+                <button type="button" class="app-tab" role="tab" aria-selected="false" data-sim-preset="video">
+                  <span>Video</span>
+                </button>
+                <button type="button" class="app-tab" role="tab" aria-selected="false" data-sim-preset="zip">
+                  <span>ZIP</span>
+                </button>
+              </div>
+              <div class="app-win-controls" aria-hidden="true">
+                <span class="win-glyph"></span>
+                <span class="win-glyph"></span>
+                <span class="win-glyph"></span>
+              </div>
+            </div>
+
+            <div class="app-body">
+              <div class="app-status" id="heroStatus" data-state="running">
+                <div class="app-status-top">
+                  <div class="app-status-meta">
+                    <p class="app-status-line">
+                      <i class="status-pulse" aria-hidden="true"></i>
+                      <span id="heroStateText">Downloading across 8 connections</span>
+                    </p>
+                    <p class="app-speed">
+                      <span class="speed-num" id="heroSpeedVal">64.8</span>
+                      <span class="speed-unit">MB/s</span>
+                    </p>
+                    <p class="app-subline mono" id="heroSubline">1.18 GB of 2.40 GB, 19s left</p>
+                  </div>
+
+                  <div class="app-status-controls">
+                    <button type="button" class="app-btn" id="heroPauseBtn">
+                      <svg class="ic" id="heroPauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>
+                      </svg>
+                      <span id="heroPauseText">Pause</span>
+                    </button>
+                    <button type="button" class="app-icon-btn" id="heroRestartBtn" aria-label="Restart simulation" title="Restart simulation">
+                      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="segbar segbar-hero" id="heroSegbar" role="progressbar" aria-label="Segmented download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+
+                <div class="app-legend mono">
+                  <span id="heroLegendLeft">8 active segments</span>
+                  <span id="heroLegendRight">0 steals so far</span>
+                </div>
+              </div>
+
+              <div class="app-row">
+                <div class="app-row-icon" id="heroFileIcon" aria-hidden="true">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                  </svg>
+                </div>
+                <div class="app-row-main">
+                  <div class="app-row-top">
+                    <span class="app-row-title" id="heroFileName">ubuntu-24.04.2-desktop-amd64.iso</span>
+                    <span class="app-row-pct mono" id="heroPct">0%</span>
+                  </div>
+                  <div class="app-row-meta" id="heroEventLog">Range requests active, checkpoint saved to disk</div>
+                </div>
+              </div>
+
+              <div class="app-toolbar">
+                <div class="cap-group" role="group" aria-label="Simulated speed limit">
+                  <span class="cap-label">Speed limit</span>
+                  <button type="button" class="cap-chip" data-speed-cap="0" aria-pressed="true">Unlimited</button>
+                  <button type="button" class="cap-chip" data-speed-cap="25" aria-pressed="false">25 MB/s</button>
+                  <button type="button" class="cap-chip" data-speed-cap="10" aria-pressed="false">10 MB/s</button>
+                </div>
+                <span class="sim-disclosure">Live interactive simulation</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="engine" aria-labelledby="engineHeading">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="engineHeading">Every connection stays busy until the last byte</h2>
+          <p class="section-lead">
+            Most multi-connection downloaders stall at 95% waiting on one sluggish socket. When any Downy connection finishes its slice, it splits the back half of the largest remaining segment down to 1 MB and pulls alongside it.
+          </p>
+        </div>
+
+        <div class="engine-stage">
+          <div class="engine-controls" role="group" aria-label="Engine demonstration scenarios">
+            <button type="button" class="ctrl-btn" id="engModeSteal" aria-pressed="true">8 lanes with work stealing</button>
+            <button type="button" class="ctrl-btn" id="engModeSingle" aria-pressed="false">Single connection</button>
+            <button type="button" class="ctrl-btn" id="engTriggerRetry">Simulate 429 retry</button>
+            <button type="button" class="ctrl-btn" id="engTriggerCrash">Simulate restart resume</button>
+          </div>
+
+          <div class="engine-panel">
+            <div class="engine-bar-head">
+              <span class="engine-bar-title">File offset map (0 MB to 800 MB) <span class="sim-disclosure">Interactive simulation</span></span>
+              <span class="engine-status" id="engBanner">Checkpoint written every 1s</span>
+            </div>
+
+            <div class="segbar segbar-large" id="engineSegbar" aria-label="Detailed file byte map"></div>
+
+            <div class="lane-grid" id="engineLanes" aria-live="polite"></div>
+
+            <div class="engine-notes">
+              <div class="engine-note">
+                <h3>10 MB Range requests</h3>
+                <p>Each worker fetches up to 10 MB per Range request and writes straight to its byte offset inside the pre-allocated part file.</p>
+              </div>
+              <div class="engine-note">
+                <h3>Backoff and fresh links</h3>
+                <p>HTTP 429 and 5xx errors retry up to 8 times with doubling waits up to 15 s. Expired links (403 or 410) request a fresh URL and resume at the exact offset.</p>
+              </div>
+              <div class="engine-note">
+                <h3>1-second disk checkpoints</h3>
+                <p>Start, end, and current offsets flush to disk every second so a crash, pause, or Windows reboot picks up right where it stopped.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="media" aria-labelledby="mediaHeading">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="mediaHeading">Pull only the clip, the files, or the folder you want</h2>
+          <p class="section-lead">
+            Paste a link, drop a text list, or click straight from Chrome. Downy reads container indexes and archive directories before fetching full files so you never waste bandwidth on bytes you plan to throw away.
+          </p>
+        </div>
+
+        <div class="workbench">
+          <div class="wb-tabs" id="wbTabs" role="tablist" aria-label="Feature demonstrations">
+            <button type="button" class="wb-tab" role="tab" id="tab-trim" aria-controls="panel-trim" aria-selected="true" data-wb="trim">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.87a.5.5 0 0 0-.75-.43L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>
+              </svg>
+              <span>Video trim &amp; subtitles</span>
+            </button>
+            <button type="button" class="wb-tab" role="tab" id="tab-zip" aria-controls="panel-zip" aria-selected="false" data-wb="zip">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>
+              </svg>
+              <span>Selective ZIP</span>
+            </button>
+            <button type="button" class="wb-tab" role="tab" id="tab-chrome" aria-controls="panel-chrome" aria-selected="false" data-wb="chrome">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" x2="12" y1="8" y2="8"/><line x1="3.95" x2="8.54" y1="6.06" y2="14"/><line x1="10.88" x2="15.46" y1="21.94" y2="15.99"/>
+              </svg>
+              <span>Chrome handover &amp; sorting</span>
+            </button>
+          </div>
+
+          <div class="wb-panels">
+            <div class="wb-panel" id="panel-trim" role="tabpanel" aria-labelledby="tab-trim">
+              <div class="wb-split">
+                <div class="wb-prose">
+                  <h3>Trim on the filmstrip, fetch only those fragments</h3>
+                  <p>
+                    Click Trim in the confirm window or format picker to scrub YouTube's storyboard filmstrip. Downy reads the stream index at the head of the file, fetches only the byte ranges covering your selection, and trims with <code class="mono">ffmpeg</code> without re-encoding.
+                  </p>
+                  <p>
+                    Pick subtitle languages once and Downy remembers them, embedding soft tracks inside the MP4 or saving matching <code class="mono">.srt</code> files beside it—automatically cut to match your clip.
+                  </p>
+
+                  <div class="trim-sub-toggle" role="group" aria-label="Subtitle output mode">
+                    <button type="button" class="cap-chip" data-sub-mode="embed" aria-pressed="true">Embed soft track</button>
+                    <button type="button" class="cap-chip" data-sub-mode="srt" aria-pressed="false">Save .srt beside video</button>
+                  </div>
+                </div>
+
+                <div class="wb-demo trim-demo">
+                  <div class="trim-preview">
+                    <div class="trim-screen" id="trimScreen">
+                      <canvas id="trimCanvas" width="480" height="220" aria-hidden="true"></canvas>
+                      <span class="trim-timecode mono" id="trimTimecode">01:10 to 03:20</span>
+                      <span class="trim-sub-badge" id="trimSubBadge">EN soft subtitle embedded</span>
+                    </div>
+                  </div>
+
+                  <div class="filmstrip-wrap">
+                    <div class="filmstrip" id="filmstrip">
+                      <div class="filmstrip-track">
+                        <div class="filmstrip-frames" aria-hidden="true">
+                          <span></span><span></span><span></span><span></span>
+                          <span></span><span></span><span></span><span></span>
+                        </div>
+                        <div class="filmstrip-shade filmstrip-shade-l" id="trimShadeL"></div>
+                        <div class="filmstrip-shade filmstrip-shade-r" id="trimShadeR"></div>
+                      </div>
+                      <div class="filmstrip-window" id="trimWindow">
+                        <button type="button" class="trim-handle trim-handle-l" id="trimHandleL" aria-label="Clip start time" aria-valuemin="0" aria-valuemax="600" aria-valuenow="70"></button>
+                        <button type="button" class="trim-handle trim-handle-r" id="trimHandleR" aria-label="Clip end time" aria-valuemin="0" aria-valuemax="600" aria-valuenow="200"></button>
+                      </div>
+                    </div>
+                    <p class="trim-hint">Drag either handle or focus one and use Arrow keys (Shift for 10 s). Interactive simulation.</p>
+                  </div>
+
+                  <div class="demo-readout">
+                    <div>
+                      <span class="readout-label">Output file</span>
+                      <span class="readout-val mono" id="trimFilename">Studio_Session_Live (1080p, 1m10s-3m20s).mp4</span>
+                    </div>
+                    <div>
+                      <span class="readout-label">Range bytes fetched</span>
+                      <span class="readout-val mono" id="trimBytes">67.6 MB of 312.0 MB (21.7%)</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="wb-panel" id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
+              <div class="wb-split">
+                <div class="wb-prose">
+                  <h3>Unpack two files from a multi-gigabyte ZIP over HTTP</h3>
+                  <p>
+                    When a server supports Range requests, Downy reads the ZIP central directory from the very end of the remote file and displays its contents as a tree.
+                  </p>
+                  <p>
+                    It downloads only the byte ranges of the entries you tick, verifies every unpacked file's size and CRC32, and blocks path traversal or reserved Windows device names.
+                  </p>
+                </div>
+
+                <div class="wb-demo zip-demo">
+                  <div class="zip-head">
+                    <span class="mono">sdk-bundle-win64.zip</span>
+                    <span class="mono zip-total" id="zipTotalLabel">1.82 GB archive (illustrative)</span>
+                  </div>
+
+                  <ul class="zip-tree" id="zipTree">
+                    <li>
+                      <label class="zip-entry">
+                        <input type="checkbox" data-zip-idx="0" checked>
+                        <span class="zip-path mono">bin/render-tool.exe</span>
+                        <span class="zip-size mono">24.8 MB</span>
+                      </label>
+                    </li>
+                    <li>
+                      <label class="zip-entry">
+                        <input type="checkbox" data-zip-idx="1" checked>
+                        <span class="zip-path mono">docs/changelog.md</span>
+                        <span class="zip-size mono">0.4 MB</span>
+                      </label>
+                    </li>
+                    <li>
+                      <label class="zip-entry">
+                        <input type="checkbox" data-zip-idx="2">
+                        <span class="zip-path mono">symbols/debug-pdb-pack.bin</span>
+                        <span class="zip-size mono">1.12 GB</span>
+                      </label>
+                    </li>
+                    <li>
+                      <label class="zip-entry">
+                        <input type="checkbox" data-zip-idx="3">
+                        <span class="zip-path mono">samples/raw-4k-footage.mov</span>
+                        <span class="zip-size mono">584.0 MB</span>
+                      </label>
+                    </li>
+                    <li>
+                      <label class="zip-entry">
+                        <input type="checkbox" data-zip-idx="4">
+                        <span class="zip-path mono">locales/language-packs.dat</span>
+                        <span class="zip-size mono">110.8 MB</span>
+                      </label>
+                    </li>
+                  </ul>
+
+                  <div class="zip-map-wrap">
+                    <div class="zip-map-head mono">
+                      <span>Remote archive byte map</span>
+                      <span id="zipCrcStatus">CRC32 checked on unpack</span>
+                    </div>
+                    <div class="zip-map" id="zipMap" aria-hidden="true"></div>
+                  </div>
+
+                  <div class="demo-readout">
+                    <div>
+                      <span class="readout-label">Transfer size</span>
+                      <span class="readout-val mono" id="zipTransfer">25.2 MB of 1.82 GB (1.4%)</span>
+                    </div>
+                    <div>
+                      <span class="readout-label">Destination</span>
+                      <span class="readout-val mono" id="zipDest">Downloads\sdk-bundle-win64\</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="wb-panel" id="panel-chrome" role="tabpanel" aria-labelledby="tab-chrome" hidden>
+              <div class="wb-split">
+                <div class="wb-prose">
+                  <h3>Seamless Chrome takeover, playlists, and clean folders</h3>
+                  <p>
+                    The bundled extension hands Chrome downloads of any size over to Downy with the page's cookies and referrer—including incognito when enabled, without writing incognito history to disk. Links that only work inside Chrome (<code class="mono">blob:</code>, <code class="mono">data:</code>, POST, or bot-gated files) finish in Chrome and land straight in Finished.
+                  </p>
+                  <p>
+                    Hovering over a video on YouTube, Vimeo, Reddit, X, or any <code class="mono">yt-dlp</code>-supported site reveals a "Download this video" menu. Paste a full playlist, a channel tab, or drop a <code class="mono">.txt</code> file of mixed links to batch them cleanly.
+                  </p>
+                </div>
+
+                <div class="wb-demo sort-demo">
+                  <div class="sort-picks" role="group" aria-label="Sample download source">
+                    <button type="button" class="cap-chip" data-sort="chrome" aria-pressed="true">Chrome file</button>
+                    <button type="button" class="cap-chip" data-sort="yt1080" aria-pressed="false">YouTube 1080p</button>
+                    <button type="button" class="cap-chip" data-sort="ytmp3" aria-pressed="false">YouTube MP3</button>
+                    <button type="button" class="cap-chip" data-sort="playlist" aria-pressed="false">Playlist batch</button>
+                    <button type="button" class="cap-chip" data-sort="vimeo" aria-pressed="false">Other video site</button>
+                  </div>
+
+                  <div class="folder-tree mono" id="folderTree" aria-live="polite">
+                    <div class="ft-row ft-root">Downy\</div>
+                    <div class="ft-row" data-tree-key="chrome">  Downloads\ <span class="ft-note">Chrome &amp; pasted files</span></div>
+                    <div class="ft-row ft-group">  YouTube\</div>
+                    <div class="ft-row" data-tree-key="ytmp3">    MP3\  M4A\ <span class="ft-note">Audio extractions</span></div>
+                    <div class="ft-row" data-tree-key="yt1080">    1080p\  2160p\ <span class="ft-note">Sorted by resolution</span></div>
+                    <div class="ft-row" data-tree-key="playlist">    720p\&lt;playlist name&gt;\ <span class="ft-note">Sequential playlist folder</span></div>
+                    <div class="ft-row" data-tree-key="vimeo">  Videos\1080p\ <span class="ft-note">Vimeo, Reddit, X &amp; more</span></div>
+                  </div>
+
+                  <div class="demo-readout">
+                    <div>
+                      <span class="readout-label">How Downy handles it (interactive example)</span>
+                      <span class="readout-val" id="sortExplain">Hands over from Chrome with page cookies and referrer via 127.0.0.1:9614 using a local token.</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band band-quiet" id="details" aria-labelledby="detailsHeading">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="detailsHeading">Built to stay out of your way</h2>
+          <p class="section-lead">
+            Every supporting detail is engineered for daily Windows use—predictable queueing, live throttling, clear warnings, and verified state transitions.
+          </p>
+        </div>
+
+        <dl class="ledger">
+          <div class="ledger-item">
+            <dt>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+              </svg>
+              <span>Schedule windows and overnight runs</span>
+            </dt>
+            <dd>
+              Queue items onto a one-time or daily schedule with an optional stop time that pauses unfinished files without losing progress. Optionally sleep or shut down Windows after a cancellable 60-second countdown. Schedules survive Downy and Windows restarts.
+            </dd>
+          </div>
+
+          <div class="ledger-item">
+            <dt>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+              </svg>
+              <span>Live token-bucket speed caps</span>
+            </dt>
+            <dd>
+              Set one global speed limit in Settings and tighter per-download caps on any row. All connections share a token bucket using TCP backpressure so work stealing keeps working; <code class="mono">yt-dlp</code> HLS and DASH runs split the limit cleanly across fragment threads.
+            </dd>
+          </div>
+
+          <div class="ledger-item">
+            <dt>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+              </svg>
+              <span>Duplicate guard and instant search</span>
+            </dt>
+            <dd>
+              Before redownloading something still on disk, Downy raises an amber warning matching by link, filename plus size (catching rotating signed URLs), or YouTube video ID. Press <kbd>Ctrl</kbd>+<kbd>F</kbd> in Finished to filter by title, filename, site, or folder.
+            </dd>
+          </div>
+
+          <div class="ledger-item">
+            <dt>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              </svg>
+              <span>Page link grabber and multi-URL paste</span>
+            </dt>
+            <dd>
+              Collect every file link and media element across a page and its frames from the extension popup, grouped into Archives, Programs, Documents, Video, Audio, Images, and Other. Or paste a block of URLs or drop a <code class="mono">.txt</code> file straight into Downy.
+            </dd>
+          </div>
+
+          <div class="ledger-item">
+            <dt>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>
+              </svg>
+              <span>Tray resident with seamless updates</span>
+            </dt>
+            <dd>
+              Closing the window keeps transfers running in the system tray. Downy checks GitHub Releases every four hours, downloads updates quietly, refreshes its local Chrome extension copy, and resumes active downloads after restarting.
+            </dd>
+          </div>
+
+          <div class="ledger-item">
+            <dt>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21.8 10A10 10 0 1 1 17 3.34"/><path d="m9 11 3 3L22 4"/>
+              </svg>
+              <span>Model-checked queue lifecycle</span>
+            </dt>
+            <dd>
+              Queue scheduling, pause and resume races, batches, shutdown persistence, and schedule transitions are formally specified in TLA+ and verified by TLC in <code class="mono">formal/</code> on every push and pull request.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="band" id="setup" aria-labelledby="setupHeading">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="setupHeading">Up and running in seven steps</h2>
+          <p class="section-lead">
+            Every step below plays the real recording from the repository. Downy auto-installs <code class="mono">yt-dlp</code>, <code class="mono">ffmpeg</code>, and <code class="mono">Deno</code> with <code class="mono">winget</code> on first launch and guides Chrome extension setup inside the app.
+          </p>
+        </div>
+
+        <div class="setup-grid">
+          <ol class="setup-steps" id="setupSteps">
+            <li>
+              <button type="button" class="step-btn" data-step="0" aria-current="step">
+                <span class="step-num mono">1</span>
+                <span class="step-body">
+                  <strong>Download the Windows installer</strong>
+                  <span>Grab <code class="mono">Downy-Setup.exe</code> from GitHub Releases. Because it is unsigned, click "More info" then "Run anyway" on Windows SmartScreen.</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="step-btn" data-step="1">
+                <span class="step-num mono">2</span>
+                <span class="step-body">
+                  <strong>Run the installer</strong>
+                  <span>Keep the install folder, click "Install", leave "Run Downy" checked, and click "Finish".</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="step-btn" data-step="2">
+                <span class="step-num mono">3</span>
+                <span class="step-body">
+                  <strong>Pick a folder and install tools</strong>
+                  <span>Choose your download folder. Downy checks for <code class="mono">yt-dlp</code>, <code class="mono">ffmpeg</code>, and <code class="mono">Deno</code> and installs any missing tools via <code class="mono">winget</code>.</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="step-btn" data-step="3">
+                <span class="step-num mono">4</span>
+                <span class="step-body">
+                  <strong>Open Chrome extensions</strong>
+                  <span>Click "Open Chrome" in Downy, paste <code class="mono">chrome://extensions</code> into the address bar, and switch on Developer mode at the top right.</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="step-btn" data-step="4">
+                <span class="step-num mono">5</span>
+                <span class="step-body">
+                  <strong>Load the bundled extension</strong>
+                  <span>Click "Copy folder" in Downy, then click "Load unpacked" in Chrome, paste the folder path, and select it.</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="step-btn" data-step="5">
+                <span class="step-num mono">6</span>
+                <span class="step-body">
+                  <strong>Confirm the green connection</strong>
+                  <span>Downy detects Chrome loading its tokenized extension copy and turns the connection badge green. Click "Done".</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="step-btn" data-step="6">
+                <span class="step-num mono">7</span>
+                <span class="step-body">
+                  <strong>Download straight from any video</strong>
+                  <span>Open any YouTube video or supported page and click "Download this video", or trigger any file download in Chrome as usual.</span>
+                </span>
+              </button>
+            </li>
+          </ol>
+
+          <div class="setup-viewer">
+            <div class="viewer-bar">
+              <span class="viewer-step-label mono" id="viewerStepLabel">Step 1 of 7</span>
+              <div class="viewer-nav">
+                <button type="button" class="app-icon-btn" id="stepPrev" aria-label="Previous step">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6"/>
+                  </svg>
+                </button>
+                <button type="button" class="app-icon-btn" id="stepNext" aria-label="Next step">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="viewer-frame">
+              <img id="viewerImg" src="assets/setup/download.webp" alt="Downloading the installer from GitHub and getting past SmartScreen" width="960" height="600">
+            </div>
+
+            <p class="viewer-caption" id="viewerCaption">Downloading the installer from GitHub and getting past Windows SmartScreen.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band band-close" id="download" aria-labelledby="downloadHeading">
+      <div class="wrap close-grid">
+        <div class="close-cta">
+          <h2 id="downloadHeading">Get Downy for Windows</h2>
+          <p>
+            Free, open-source, and self-updating. Downloads straight from GitHub Releases with zero telemetry or account wall.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" id="footerDownloadBtn" href="https://github.com/konik-yt/downy/releases/latest">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>
+              </svg>
+              <span id="footerDownloadLabel">Download Downy-Setup.exe</span>
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/konik-yt/downy/releases" target="_blank" rel="noopener noreferrer">All releases</a>
+          </div>
+          <p class="close-note">
+            Requirements: Windows 10 or 11. <code class="mono">yt-dlp</code>, <code class="mono">ffmpeg</code>, and <code class="mono">Deno</code> are installed automatically through <code class="mono">winget</code> if not already on PATH.
+          </p>
+        </div>
+
+        <div class="source-box">
+          <div class="source-head">
+            <span>Build or run from source</span>
+            <button type="button" class="copy-btn" id="copyBuildBtn" aria-label="Copy build commands">
+              <span id="copyBuildLabel">Copy</span>
+            </button>
+          </div>
+          <pre class="source-code mono"><code id="buildCommands">git clone https://github.com/konik-yt/downy.git
+cd downy/app
+npm install
+npm start       # launch from source
+npm run dist    # build NSIS installer into app/dist
+npm test        # unit tests, no Electron or yt-dlp needed</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="18" height="18">
+        <span>Downy</span>
+      </div>
+
+      <p class="footer-credit">
+        Pixel sky background, grid, and glass aesthetic adapted from the Nyx theme for
+        <a href="https://github.com/pingdotgg/t3code" target="_blank" rel="noopener noreferrer">T3 Code</a>
+        by <a href="https://github.com/Deepusleepy" target="_blank" rel="noopener noreferrer">Deepu (@Deepusleepy)</a>.
+      </p>
+
+      <nav class="footer-links" aria-label="Repository links">
+        <a href="https://github.com/konik-yt/downy" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/konik-yt/downy/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/konik-yt/downy/tree/main/formal" target="_blank" rel="noopener noreferrer">TLA+ Model</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
