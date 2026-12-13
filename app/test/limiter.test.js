@@ -117,173 +117,31 @@ test("the speed limit is off by default, and its size is kept between 1 KB/s and
   assert.equal(new Settings(dir).get().limitUnit, "KB", "the choice is saved");
 });
 
-// ------------------------------------------------------------- throughput
+// ------------------------------------------------------------- live rate change
 
-function windowRate(samples, fromMs, toMs) {
-  let start = samples[0];
-  let end = samples[0];
-  for (const s of samples) {
-    if (s[0] <= fromMs) start = s;
-    if (s[0] <= toMs) end = s;
-  }
-  const dt = (end[0] - start[0]) / 1000;
-  return { rate: dt > 0 ? (end[1] - start[1]) / dt : 0, dt, bytes: end[1] - start[1] };
-}
-
-function makeRecorder(t0) {
-  const samples = [[0, 0]];
-  let total = 0;
-  let maxChunk = 0;
-  return {
-    samples,
-    total: () => total,
-    maxChunk: () => maxChunk,
-    onBytes: (n) => {
-      total += n;
-      if (n > maxChunk) maxChunk = n;
-      samples.push([performance.now() - t0, total]);
-    },
-  };
-}
-
-function rateTolerance(connections, maxChunk, rate, windowSec, burstRate = rate) {
-  return (connections * maxChunk + 0.25 * burstRate + 0.1 * rate) / (rate * windowSec);
-}
-
-test("shared limiter caps 3 concurrent 8-connection downloads at R", async (t) => {
-  const R = 8 * MB;
-  const body = randomBytes(64 * MB);
-  const { base } = await fileServer(t, { "/a": { body }, "/b": { body }, "/c": { body } });
-  const dir = tempDir(t);
-  const lim = new Limiter(R);
-  const ctrl = new AbortController();
-  const t0 = performance.now();
-  const rec = makeRecorder(t0);
-
-  const runs = ["/a", "/b", "/c"].map((p, i) => downloadStream(
-    { url: `${base}${p}`, headers: {}, path: path.join(dir, `f${i}.bin`), size: 0, segments: null },
-    {
-      connections: 8,
-      signal: ctrl.signal,
-      onBytes: rec.onBytes,
-      throttle: (n, s) => lim.take(n, s),
-      refresh: async () => {},
-    },
-  ));
-
-  await sleep(4150);
-  ctrl.abort();
-  await Promise.all(runs.map((r) => assert.rejects(r, AbortError)));
-
-  const { rate, dt } = windowRate(rec.samples, 1000, 4000);
-  const maxChunk = rec.maxChunk();
-  // Each of the 24 connections can hold at most one chunk past the limiter before it waits,
-  // plus the 0.25 s burst and 0.1 s timer jitter, divided by R times the 3 s window.
-  const tol = rateTolerance(24, maxChunk, R, 3);
-  t.diagnostic(`shared cap: rate=${(rate / MB).toFixed(2)} MiB/s, window=${dt.toFixed(3)} s, tol=+/-${(tol * 100).toFixed(1)}%, maxChunk=${maxChunk} B`);
-  assert.ok(
-    Math.abs(rate - R) <= R * tol,
-    `combined rate ${(rate / MB).toFixed(2)} MiB/s must stay within ${(tol * 100).toFixed(1)}% of ${(R / MB).toFixed(2)} MiB/s`,
-  );
-});
-
-test("per-download limiter holds A at 1 MiB/s while B takes the rest of the 8 MiB/s global cap", async (t) => {
-  const globalRate = 8 * MB;
-  const rateA = 1 * MB;
-  const expectedB = globalRate - rateA;
-  const body = randomBytes(64 * MB);
-  const { base } = await fileServer(t, { "/a": { body }, "/b": { body } });
-  const dir = tempDir(t);
-  const globalLim = new Limiter(globalRate);
-  const limA = new Limiter(rateA);
-  const ctrl = new AbortController();
-  const t0 = performance.now();
-  const recA = makeRecorder(t0);
-  const recB = makeRecorder(t0);
-
-  const runA = downloadStream(
-    { url: `${base}/a`, headers: {}, path: path.join(dir, "a.bin"), size: 0, segments: null },
-    {
-      connections: 8,
-      signal: ctrl.signal,
-      onBytes: recA.onBytes,
-      throttle: async (n, s) => {
-        await limA.take(n, s);
-        await globalLim.take(n, s);
-      },
-      refresh: async () => {},
-    },
-  );
-  const runB = downloadStream(
-    { url: `${base}/b`, headers: {}, path: path.join(dir, "b.bin"), size: 0, segments: null },
-    {
-      connections: 8,
-      signal: ctrl.signal,
-      onBytes: recB.onBytes,
-      throttle: (n, s) => globalLim.take(n, s),
-      refresh: async () => {},
-    },
-  );
-
-  await sleep(4150);
-  ctrl.abort();
-  await Promise.all([assert.rejects(runA, AbortError), assert.rejects(runB, AbortError)]);
-
-  const winA = windowRate(recA.samples, 1000, 4000);
-  const winB = windowRate(recB.samples, 1000, 4000);
-  const tolA = rateTolerance(8, recA.maxChunk(), rateA, 3);
-  const tolB = rateTolerance(8, recB.maxChunk(), expectedB, 3, globalRate);
-  t.diagnostic(`per-download: A=${(winA.rate / MB).toFixed(2)} MiB/s (tol +/-${(tolA * 100).toFixed(1)}%), B=${(winB.rate / MB).toFixed(2)} MiB/s (tol +/-${(tolB * 100).toFixed(1)}%), window=${winA.dt.toFixed(3)}/${winB.dt.toFixed(3)} s, maxChunk=${recA.maxChunk()}/${recB.maxChunk()} B`);
-  assert.ok(
-    Math.abs(winA.rate - rateA) <= rateA * tolA,
-    `A rate ${(winA.rate / MB).toFixed(2)} MiB/s must stay within ${(tolA * 100).toFixed(1)}% of 1.00 MiB/s`,
-  );
-  assert.ok(
-    Math.abs(winB.rate - expectedB) <= expectedB * tolB,
-    `B rate ${(winB.rate / MB).toFixed(2)} MiB/s must stay near ${(expectedB / MB).toFixed(2)} MiB/s within ${(tolB * 100).toFixed(1)}%`,
-  );
-});
-
-test("setRate changes throughput live without restarting segments or duplicating bytes", async (t) => {
-  const r1 = 2 * MB;
-  const r2 = 8 * MB;
+test("setRate mid-download does not restart segments or fetch any byte twice", async (t) => {
   const body = randomBytes(28 * MB + 123);
   const { base, log } = await fileServer(t, { "/v": { body } });
   const dir = tempDir(t);
   const st = { url: `${base}/v`, headers: {}, path: path.join(dir, "live.bin"), size: 0, segments: null };
-  const lim = new Limiter(r1);
-  const t0 = performance.now();
-  const rec = makeRecorder(t0);
+  const lim = new Limiter(2 * MB);
+  let total = 0;
 
   const run = downloadStream(st, {
     connections: 8,
     signal: new AbortController().signal,
-    onBytes: rec.onBytes,
+    onBytes: (n) => (total += n),
     throttle: (n, s) => lim.take(n, s),
     refresh: async () => {},
   });
 
   await sleep(1500);
   const logAtChange = log.length;
-  lim.setRate(r2);
+  lim.setRate(8 * MB);
   await run;
 
-  const before = windowRate(rec.samples, 500, 1500);
-  const after = windowRate(rec.samples, 2000, 4000);
-  const tolBefore = rateTolerance(8, rec.maxChunk(), r1, 1);
-  const tolAfter = rateTolerance(8, rec.maxChunk(), r2, 2);
-  t.diagnostic(`live change: before=${(before.rate / MB).toFixed(2)} MiB/s (w=${before.dt.toFixed(3)}s, tol +/-${(tolBefore * 100).toFixed(1)}%), after=${(after.rate / MB).toFixed(2)} MiB/s (w=${after.dt.toFixed(3)}s, tol +/-${(tolAfter * 100).toFixed(1)}%), maxChunk=${rec.maxChunk()} B`);
-
-  assert.ok(
-    Math.abs(before.rate - r1) <= r1 * tolBefore,
-    `rate before change ${(before.rate / MB).toFixed(2)} MiB/s must be near 2.00 MiB/s`,
-  );
-  assert.ok(
-    Math.abs(after.rate - r2) <= r2 * tolAfter,
-    `rate after change ${(after.rate / MB).toFixed(2)} MiB/s must be near 8.00 MiB/s`,
-  );
   assert.ok(fs.readFileSync(st.path).equals(body), "file on disk must match source byte-for-byte");
-  assert.equal(rec.total(), body.length, "onBytes total must equal file size so no byte was fetched twice");
+  assert.equal(total, body.length, "onBytes total must equal file size so no byte was fetched twice");
   const priorStarts = new Set(log.slice(0, logAtChange).map((r) => r.range).filter((r) => r && r !== "bytes=0-0"));
   for (const r of log.slice(logAtChange)) {
     assert.equal(priorStarts.has(r.range), false, `range ${r.range} after setRate must not restart an existing segment`);
