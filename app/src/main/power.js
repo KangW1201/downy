@@ -38,8 +38,9 @@ function realPower({ quit } = {}) {
 
     keepAwake(on) {
       if (!on && blockerId === null) return;
+      // In plain Node, requiring the Electron package can download the runtime.
+      if (!process.versions.electron) return;
       const { powerSaveBlocker } = require("electron");
-      if (!powerSaveBlocker) return;
       if (on) {
         if (blockerId === null) blockerId = powerSaveBlocker.start("prevent-app-suspension");
       } else {
