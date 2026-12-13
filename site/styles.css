@@ -80,17 +80,17 @@
   --glass-tint: linear-gradient(120deg, rgb(from var(--accent) r g b / 16%), rgb(from var(--accent-2) r g b / 5%) 55%, transparent);
   --glass-shadow: inset 0 -18px 28px -20px rgb(from var(--accent-glow) r g b / 42%), inset 0 1px 0 #ffffff12;
   --selected-fill: linear-gradient(90deg, rgb(from var(--accent) r g b / 34%), rgb(from var(--accent-2) r g b / 14%)), var(--surface-raised);
-  --glow-fill: radial-gradient(100% 60% at 50% 0%, #ffffff22, transparent 70%),
-    linear-gradient(150deg, rgb(from var(--accent) r g b / 62%), rgb(from var(--accent-2) r g b / 22%) 60%, rgb(from var(--accent-shade) r g b / 22%)),
+  --glow-fill: radial-gradient(100% 60% at 50% 0%, #ffffff1e, transparent 70%),
+    linear-gradient(150deg, rgb(from var(--accent) r g b / 64%), rgb(from var(--accent-2) r g b / 28%) 60%, rgb(from var(--accent-shade) r g b / 34%)),
     var(--surface-raised);
-  --glow-edge: inset 0 1px 0 #ffffff2e, inset 0 -10px 16px -10px var(--fill-glow), 0 0 0 1px rgb(from var(--accent-hi) r g b / 28%);
+  --glow-edge: inset 0 1px 0 #ffffff2e, 0 0 0 1px rgb(from var(--accent-hi) r g b / 30%);
   --grid-pat: linear-gradient(90deg, #000 1px, transparent 1px), linear-gradient(0deg, #000 1px, transparent 1px);
   --live: linear-gradient(90deg, var(--fill-start), var(--fill-end));
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
   --font-display: "Schibsted Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-body: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-body: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Chivo Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 :root[data-theme="rose"] {
@@ -139,12 +139,11 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--sky-base);
+  background: transparent;
   color: var(--text);
-  font: 400 16px/1.6 var(--font-body);
+  font: 400 16.5px/1.6 var(--font-body);
   caret-color: var(--accent-hi);
   -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
 }
 
 h1, h2, h3, p, dl, dd, ul, ol {
@@ -226,7 +225,7 @@ kbd {
 }
 
 .wrap {
-  width: min(1160px, 100% - 48px);
+  width: min(1160px, 100%);
   margin-inline: auto;
 }
 
@@ -244,6 +243,7 @@ kbd {
 .sky-art {
   position: absolute;
   inset: -40px 0 0;
+  background: var(--sky-base);
   isolation: isolate;
 }
 
@@ -255,35 +255,29 @@ kbd {
 }
 
 .sky-art::before {
-  background: url("assets/sky.png") right top / max(1920px, 118vw) auto no-repeat;
+  background: url("assets/sky.png") 75% 18% / max(1540px, 110vw) auto no-repeat;
   image-rendering: pixelated;
   filter: var(--sky-filter);
-  mix-blend-mode: screen;
-  opacity: 0.92;
+  opacity: 0.96;
   transform: translate3d(0, var(--sky-shift, 0px), 0);
   transition: filter 420ms var(--ease-out);
   animation: skyDrift 28s ease-in-out infinite alternate;
 }
 
 .sky-art::after {
-  background-image:
-    linear-gradient(180deg, rgb(0 0 0 / 12%) 0%, rgb(0 0 0 / 54%) 46%, rgb(0 0 0 / 86%) 82%, #000 100%),
-    linear-gradient(90deg, rgb(0 0 0 / 62%) 1px, transparent 1px),
-    linear-gradient(0deg, rgb(0 0 0 / 62%) 1px, transparent 1px);
-  background-size: 100% 100%, 4px 4px, 4px 4px;
-  background-position: 0 0, right top, right top;
+  background: linear-gradient(180deg, rgb(0 0 0 / 16%) 0%, rgb(0 0 0 / 34%) 38%, rgb(0 0 0 / 76%) 76%, #000 100%);
 }
 
 .sky-horizon {
   position: absolute;
   inset: 0;
-  background: radial-gradient(68% 48% at 72% 18%, rgb(from var(--accent-glow) r g b / 16%), transparent 70%);
+  background: radial-gradient(62% 42% at 68% 20%, rgb(from var(--accent-glow) r g b / 14%), transparent 72%);
   transition: background 420ms var(--ease-out);
 }
 
 @keyframes skyDrift {
-  0% { background-position: 86% 0%; }
-  100% { background-position: 78% 6%; }
+  0% { background-position: 78% 14%; }
+  100% { background-position: 68% 22%; }
 }
 
 /* ---------------------------------------------------------------- top bar */
@@ -292,6 +286,7 @@ kbd {
   position: sticky;
   top: 0;
   z-index: 30;
+  padding-inline: 24px;
   backdrop-filter: blur(16px);
   background: rgb(from var(--surface-deep) r g b / 72%);
   border-bottom: 1px solid var(--line-soft);
@@ -428,14 +423,19 @@ kbd {
 /* ------------------------------------------------------------------- hero */
 
 .hero {
-  padding: clamp(44px, 6.5vh, 76px) 0 clamp(60px, 8vh, 96px);
+  padding: clamp(44px, 6.5vh, 76px) 24px clamp(60px, 8vh, 96px);
 }
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: clamp(32px, 4.5vw, 60px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  gap: clamp(32px, 4.5vw, 56px);
   align-items: center;
+}
+
+.hero-copy,
+.hero-stage {
+  min-width: 0;
 }
 
 .hero-copy h1 {
@@ -487,7 +487,7 @@ kbd {
 .btn-primary {
   color: #ffffff;
   background: var(--glow-fill);
-  box-shadow: var(--glow-edge), 0 14px 32px -14px var(--fill-glow);
+  box-shadow: var(--glow-edge), 0 12px 26px -14px rgb(0 0 0 / 78%);
 }
 
 .btn-primary:hover {
@@ -540,17 +540,17 @@ kbd {
 
 .app-window {
   border-radius: 16px;
-  background: var(--glass-tint), color-mix(in srgb, var(--surface) 86%, #000);
+  background: var(--glass-tint), color-mix(in srgb, var(--surface) 84%, #000);
   border: 1px solid var(--line-accent);
-  box-shadow: 0 32px 72px -24px rgb(0 0 0 / 85%), inset 0 1px 0 #ffffff14;
+  box-shadow: inset 0 1px 0 #ffffff14;
   backdrop-filter: blur(18px);
   overflow: hidden;
   transition: border-color 320ms var(--ease-out), background 320ms var(--ease-out);
 }
 
 .app-titlebar {
-  height: 44px;
-  padding: 0 14px;
+  min-height: 48px;
+  padding: 9px 14px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -618,7 +618,7 @@ kbd {
 }
 
 .tab-n {
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--accent-hi);
 }
@@ -665,7 +665,6 @@ kbd {
   height: 7px;
   border-radius: 2px;
   background: var(--accent-hi);
-  box-shadow: 0 0 10px var(--accent-hi);
   animation: statusPulse 1.6s ease-in-out infinite;
 }
 
@@ -675,7 +674,6 @@ kbd {
 
 .app-status[data-state="paused"] .status-pulse {
   background: var(--amber);
-  box-shadow: none;
   animation: none;
 }
 
@@ -685,7 +683,6 @@ kbd {
 
 .app-status[data-state="done"] .status-pulse {
   background: var(--mint);
-  box-shadow: 0 0 8px var(--mint);
   animation: none;
 }
 
@@ -714,7 +711,7 @@ kbd {
 }
 
 .speed-unit {
-  font-size: 0.48em;
+  font-size: 17px;
   font-weight: 600;
   color: var(--muted);
   letter-spacing: 0;
@@ -995,7 +992,7 @@ kbd {
 /* ----------------------------------------------------------- section bands */
 
 .band {
-  padding: clamp(68px, 9vh, 112px) 0;
+  padding: clamp(68px, 9vh, 112px) 24px;
   border-top: 1px solid var(--line-soft);
 }
 
@@ -1150,7 +1147,7 @@ kbd {
 .lane-item.is-done .lane-rate { color: var(--mint); }
 
 .lane-range {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
@@ -1310,15 +1307,30 @@ kbd {
   margin-top: 14px;
 }
 
+.wb-prose,
+.wb-demo,
+.setup-steps,
+.setup-viewer,
+.close-cta,
+.source-box {
+  min-width: 0;
+}
+
 .filmstrip {
   position: relative;
   height: 52px;
   border-radius: 9px;
-  overflow: hidden;
   background: var(--surface-deep);
   border: 1px solid var(--line);
   user-select: none;
   touch-action: none;
+}
+
+.filmstrip-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .filmstrip-frames {
@@ -1493,7 +1505,7 @@ kbd {
 .zip-map-head {
   display: flex;
   justify-content: space-between;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
   margin-bottom: 6px;
 }
@@ -1661,9 +1673,9 @@ kbd {
 }
 
 .step-btn[aria-current="step"] .step-num {
-  color: var(--text);
-  background: var(--accent);
-  border-color: transparent;
+  color: #ffffff;
+  background: var(--accent-shade);
+  border-color: var(--line-accent);
 }
 
 .step-body {
@@ -1720,7 +1732,7 @@ kbd {
   overflow: hidden;
   background: var(--surface-inset);
   border: 1px solid var(--line-soft);
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   display: grid;
   place-items: center;
 }
@@ -1819,7 +1831,7 @@ kbd {
 .footer {
   border-top: 1px solid var(--line-soft);
   background: rgb(0 0 0 / 88%);
-  padding: 28px 0 36px;
+  padding: 28px 24px 36px;
 }
 
 .footer-inner {
@@ -1892,8 +1904,11 @@ kbd {
 }
 
 @media (max-width: 780px) {
-  .wrap {
-    width: min(1160px, 100% - 32px);
+  .topbar,
+  .hero,
+  .band,
+  .footer {
+    padding-inline: 16px;
   }
 
   .nav {

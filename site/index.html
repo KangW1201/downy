@@ -12,7 +12,7 @@
   <link rel="icon" href="assets/icon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&family=Schibsted+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500&family=Schibsted+Grotesk:wght@600;700;800&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -79,8 +79,8 @@
               </svg>
               <span id="heroDownloadLabel">Download for Windows</span>
             </a>
-            <a class="btn btn-quiet" href="#setup">Setup walkthrough</a>
-            <a class="btn btn-ghost" href="https://github.com/konik-yt/downy" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+            <a class="btn btn-quiet" href="#setup">Setup guide</a>
+            <a class="btn btn-ghost" href="https://github.com/konik-yt/downy" target="_blank" rel="noopener noreferrer">GitHub</a>
           </div>
 
           <dl class="hero-facts" aria-label="Release details">
@@ -299,12 +299,14 @@
 
                   <div class="filmstrip-wrap">
                     <div class="filmstrip" id="filmstrip">
-                      <div class="filmstrip-frames" aria-hidden="true">
-                        <span></span><span></span><span></span><span></span>
-                        <span></span><span></span><span></span><span></span>
+                      <div class="filmstrip-track">
+                        <div class="filmstrip-frames" aria-hidden="true">
+                          <span></span><span></span><span></span><span></span>
+                          <span></span><span></span><span></span><span></span>
+                        </div>
+                        <div class="filmstrip-shade filmstrip-shade-l" id="trimShadeL"></div>
+                        <div class="filmstrip-shade filmstrip-shade-r" id="trimShadeR"></div>
                       </div>
-                      <div class="filmstrip-shade filmstrip-shade-l" id="trimShadeL"></div>
-                      <div class="filmstrip-shade filmstrip-shade-r" id="trimShadeR"></div>
                       <div class="filmstrip-window" id="trimWindow">
                         <button type="button" class="trim-handle trim-handle-l" id="trimHandleL" aria-label="Clip start time" aria-valuemin="0" aria-valuemax="600" aria-valuenow="70"></button>
                         <button type="button" class="trim-handle trim-handle-r" id="trimHandleR" aria-label="Clip end time" aria-valuemin="0" aria-valuemax="600" aria-valuenow="200"></button>
@@ -629,7 +631,7 @@
             </div>
 
             <div class="viewer-frame">
-              <img id="viewerImg" src="assets/setup/download.webp" alt="Downloading the installer from GitHub and getting past SmartScreen" width="960" height="600" loading="lazy">
+              <img id="viewerImg" src="assets/setup/download.webp" alt="Downloading the installer from GitHub and getting past SmartScreen" width="960" height="600">
             </div>
 
             <p class="viewer-caption" id="viewerCaption">Downloading the installer from GitHub and getting past Windows SmartScreen.</p>

@@ -1,7 +1,7 @@
 (() => {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const SPRING = "cubic-bezier(.3, 1.45, .5, 1)";
-  const SOFT = "cubic-bezier(.2, .7, .2, 1)";
+  const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
+  const SOFT = "cubic-bezier(0.2, 0.7, 0.2, 1)";
 
   /* -------------------------------------------------- motion primitives */
 
@@ -33,10 +33,10 @@
     const left = from.x + (to.x - from.x) * (right ? 0.2 : 0.8);
     const edge = fromR + (toR - fromR) * (right ? 0.8 : 0.2);
     pill.animate([
-      { transform: `translateX(${from.x}px)`, width: `${from.w}px`, easing: "cubic-bezier(.5, 0, .7, .4)" },
-      { transform: `translateX(${left}px) scaleY(.88)`, width: `${Math.max(12, edge - left)}px`, offset: 0.4, easing: SPRING },
+      { transform: `translateX(${from.x}px)`, width: `${from.w}px`, easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
+      { transform: `translateX(${left}px) scaleY(.92)`, width: `${Math.max(12, edge - left)}px`, offset: 0.42, easing: EASE_OUT },
       { transform: `translateX(${to.x}px)`, width: `${to.w}px` },
-    ], { duration: 420 });
+    ], { duration: 360 });
   }
 
   function morphText(node, text) {
@@ -85,10 +85,6 @@
   for (const btn of themeButtons) {
     btn.addEventListener("click", () => applyTheme(btn.dataset.themePick));
   }
-
-  let savedTheme = "original";
-  try { savedTheme = localStorage.getItem("downy-site-theme") || "original"; } catch {}
-  applyTheme(savedTheme, true);
 
   /* ------------------------------------------------- subtle sky parallax */
 
@@ -673,8 +669,6 @@
     });
   }
 
-  activateWorkbench("trim", true);
-
   /* -- Trim & subtitles interactive scrubber -- */
   const TOTAL_VID_SEC = 600;
   const TOTAL_VID_MB = 312.0;
@@ -1056,6 +1050,11 @@
       clearTimeout(timer);
     }
   }
+
+  let savedTheme = "original";
+  try { savedTheme = localStorage.getItem("downy-site-theme") || "original"; } catch {}
+  applyTheme(savedTheme, true);
+  activateWorkbench("trim", true);
 
   hydrateLatestRelease();
 
