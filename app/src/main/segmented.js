@@ -96,7 +96,6 @@ function probeMeta(res) {
 
 async function probe(st, signal) {
   const res = await fetch(st.url, { headers: headersFor(st, "bytes=0-0"), signal });
-  let retry = false;
   try {
     const meta = probeMeta(res);
     if (res.status === 206) {
@@ -104,8 +103,7 @@ async function probe(st, signal) {
       return m ? { ...meta, size: Number(m[1]), ranges: true } : { ...meta, size: 0, ranges: false };
     }
     if (res.status === 200) return { ...meta, size: Number(res.headers.get("content-length") || 0), ranges: false };
-    if (RANGE_RETRY.has(res.status)) retry = true;
-    else {
+    if (!RANGE_RETRY.has(res.status)) {
       const err = new Error(`The server answered ${res.status}`);
       err.status = res.status;
       throw err;
@@ -113,7 +111,6 @@ async function probe(st, signal) {
   } finally {
     res.body?.cancel().catch(() => {});
   }
-  if (!retry) return null;
   // Some servers (and 0-byte files) reject Range requests; fall back to a plain GET.
   const plain = await fetch(st.url, { headers: { ...headersFor(st), "Accept-Encoding": "identity" }, signal });
   try {

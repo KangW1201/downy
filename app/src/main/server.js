@@ -179,12 +179,13 @@ function startServer({ manager, cache, settings, tools, prompts, actions, token,
           if (data.fallbackUrl) spec.fallbackUrl = String(data.fallbackUrl);
           if (data.fallbackCookies) spec.fallbackCookies = String(data.fallbackCookies);
           if (data.acceptLanguage) spec.acceptLanguage = String(data.acceptLanguage);
+          if (data.incognito) spec.incognito = true;
           if (settings.get().confirm) return send(req, res, 200, { prompt: (await prompts.openFile(spec)).id });
           let d;
           if (settings.get().warnDuplicates) {
             // The name and size come from checking the link, so the check runs first.
             const draft = await manager.draftFile(spec);
-            if (manager.duplicates({ url: spec.url, filename: draft.filename, size: draft.expected }).length) {
+            if (manager.duplicates({ url: draft.url || spec.url, filename: draft.filename, size: draft.expected }).length) {
               return send(req, res, 200, { prompt: (await prompts.openFile(spec, draft)).id });
             }
             d = manager.commit(draft);
@@ -199,6 +200,7 @@ function startServer({ manager, cache, settings, tools, prompts, actions, token,
             url: String(data.url || ""),
             filename: String(data.filename || ""),
             mime: String(data.mime || ""),
+            ...(data.incognito ? { incognito: true } : {}),
           });
           if (settings.get().showOnStart) actions.show(d.id);
           return send(req, res, 200, d);

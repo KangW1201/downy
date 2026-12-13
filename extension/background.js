@@ -213,6 +213,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 const baseName = (p) => String(p || "").split(/[\\/]/).pop();
 
+// Strips base64 payloads from data: URLs and caps length so /api/import stays well under the 1 MB body limit.
+function safeUrl(url, mime) {
+  const s = String(url || "");
+  if (/^data:/i.test(s)) {
+    const head = s.slice(5).split(/[;,]/)[0].trim();
+    return `data:${head || String(mime || "").trim()}`.slice(0, 200);
+  }
+  return s.slice(0, 2048);
+}
+
 // An incognito download needs the cookies of the incognito store. Chrome lists that store
 // only when the extension may run in incognito. Without it the answer is null, so no
 // cookies go out rather than the wrong ones.
@@ -276,7 +286,12 @@ async function takeOver(item) {
   if (item.byExtensionId === chrome.runtime.id) return false;
   if (/^(file|chrome|chrome-extension):/i.test(url)) return false;
   if (!(await catching())) return false;
-  const meta = { url, filename: baseName(item.filename), mime: item.mime || "" };
+  const meta = {
+    url: safeUrl(url, item.mime),
+    filename: baseName(item.filename),
+    mime: item.mime || "",
+    ...(item.incognito ? { incognito: true } : {}),
+  };
 
   if (/^(blob|data):/i.test(url)) {
     try {
@@ -291,34 +306,44 @@ async function takeOver(item) {
 
   // Paused first, so Chrome doesn't finish the file while Downy checks the link.
   await chrome.downloads.pause(item.id).catch(() => {});
-  const storeId = await incognitoStore(item);
-  const redirected = item.finalUrl && item.url && item.finalUrl !== item.url;
-  const [[now], cookies, fallbackCookies] = await Promise.all([
-    chrome.downloads.search({ id: item.id }),
-    cookieHeader(url, storeId),
-    redirected ? cookieHeader(item.url, storeId) : "",
-  ]);
-  if (!now || now.state === "complete") return false;
-  const body = {
-    url,
-    filename: meta.filename,
-    referrer: item.referrer || "",
-    mime: meta.mime,
-    cookies,
-    userAgent: navigator.userAgent,
-    acceptLanguage: navigator.languages?.join(",") || navigator.language || "",
-  };
-  if (redirected) Object.assign(body, { fallbackUrl: item.url, fallbackCookies });
+  let taken = false;
+  let alreadyDone = false;
   try {
-    await call("/api/file", body);
-  } catch (err) {
-    if (!err.offline) await watch(item.id, meta);
-    await chrome.downloads.resume(item.id).catch(() => {});
-    return false;
+    const storeId = await incognitoStore(item);
+    const redirected = item.finalUrl && item.url && item.finalUrl !== item.url;
+    const [[now], cookies, fallbackCookies] = await Promise.all([
+      chrome.downloads.search({ id: item.id }),
+      cookieHeader(url, storeId),
+      redirected ? cookieHeader(item.url, storeId) : "",
+    ]);
+    if (!now || now.state === "complete") {
+      alreadyDone = true;
+      return false;
+    }
+    const body = {
+      url,
+      filename: meta.filename,
+      referrer: item.referrer || "",
+      mime: meta.mime,
+      cookies,
+      userAgent: navigator.userAgent,
+      acceptLanguage: navigator.languages?.join(",") || navigator.language || "",
+    };
+    if (redirected) Object.assign(body, { fallbackUrl: item.url, fallbackCookies });
+    if (item.incognito) body.incognito = true;
+    try {
+      await call("/api/file", body);
+    } catch (err) {
+      if (!err.offline) await watch(item.id, meta);
+      return false;
+    }
+    taken = true;
+    await chrome.downloads.cancel(item.id).catch(() => {});
+    await chrome.downloads.erase({ id: item.id }).catch(() => {});
+    return true;
+  } finally {
+    if (!taken && !alreadyDone) await chrome.downloads.resume(item.id).catch(() => {});
   }
-  await chrome.downloads.cancel(item.id).catch(() => {});
-  await chrome.downloads.erase({ id: item.id }).catch(() => {});
-  return true;
 }
 
 // Moves a watched download that Chrome finished into Downy, then clears it from Chrome's list.
@@ -328,12 +353,14 @@ async function handOver(id) {
   if (!meta) return;
   const [item] = await chrome.downloads.search({ id });
   if (!item || !item.filename) return;
+  const mime = item.mime || meta.mime || "";
   try {
     await call("/api/import", {
       filepath: item.filename,
-      url: item.finalUrl || item.url || meta.url,
-      filename: meta.filename || baseName(item.filename),
-      mime: item.mime || meta.mime || "",
+      url: safeUrl(item.finalUrl || item.url || meta.url, mime),
+      filename: baseName(item.filename) || meta.filename,
+      mime,
+      ...(item.incognito || meta.incognito ? { incognito: true } : {}),
     });
   } catch {
     return;

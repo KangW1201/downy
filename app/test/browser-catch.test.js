@@ -571,17 +571,17 @@ test("a download Chrome already finished is left alone", async () => {
 });
 
 test("blob: and data: downloads are written by Chrome and imported when Downy runs", async () => {
-  for (const url of ["blob:https://site.example/uuid", "data:text/plain,hi"]) {
+  for (const [url, expectedUrl] of [["blob:https://site.example/uuid", "blob:https://site.example/uuid"], ["data:text/plain;base64," + "A".repeat(1.5e6), "data:text/plain"]]) {
     const ext = loadExtension();
     assert.equal(await ext.ctx.takeOver(item({ id: 3, url, finalUrl: url, filename: "notes.txt", mime: "text/plain" })), false);
     assert.deepEqual(ext.downyCalls().map((c) => c[1]), ["/api/status"]);
     assert.ok(!ext.log.some((e) => e[0] === "pause"), "Chrome is not paused for a blob");
-    assert.deepEqual(plain(ext.sessionData), { "watch:3": { url, filename: "notes.txt", mime: "text/plain" } });
+    assert.deepEqual(plain(ext.sessionData), { "watch:3": { url: expectedUrl, filename: "notes.txt", mime: "text/plain" } });
 
     ext.items[3] = { id: 3, state: "complete", filename: "/home/me/Downloads/notes.txt", url, finalUrl: url, mime: "text/plain" };
     await ext.ctx.handOver(3);
     const imp = ext.downyCalls().find((c) => c[1] === "/api/import")[2];
-    assert.deepEqual(imp, { filepath: "/home/me/Downloads/notes.txt", url, filename: "notes.txt", mime: "text/plain" });
+    assert.deepEqual(imp, { filepath: "/home/me/Downloads/notes.txt", url: expectedUrl, filename: "notes.txt", mime: "text/plain" });
   }
 });
 
@@ -674,7 +674,60 @@ test("without session storage the watched list lives in memory", async () => {
   ext.items[5] = { id: 5, state: "complete", filename: "C:\\d\\x.txt", url: "data:,x", mime: "" };
   await ext.ctx.handOver(5);
   const imp = ext.downyCalls().find((c) => c[1] === "/api/import")[2];
-  assert.deepEqual(imp, { filepath: "C:\\d\\x.txt", url: "data:,x", filename: "x.txt", mime: "" });
+  assert.deepEqual(imp, { filepath: "C:\\d\\x.txt", url: "data:", filename: "x.txt", mime: "" });
   await ext.ctx.handOver(5);
   assert.equal(ext.downyCalls().filter((c) => c[1] === "/api/import").length, 1);
+});
+
+test("handOver prefers Chrome's final filename over the initial suggested name", async () => {
+  const ext = loadExtension();
+  await ext.ctx.takeOver(item({ id: 8, url: "blob:https://site.example/1", finalUrl: "blob:https://site.example/1", filename: "suggested.pdf", mime: "application/pdf" }));
+  ext.items[8] = { id: 8, state: "complete", filename: "C:\\Users\\me\\Downloads\\my-report.pdf", url: "blob:https://site.example/1", mime: "application/pdf" };
+  await ext.ctx.handOver(8);
+  const imp = ext.downyCalls().find((c) => c[1] === "/api/import")[2];
+  assert.equal(imp.filename, "my-report.pdf");
+});
+
+test("concurrent importFile calls with the same name never overwrite each other", async (t) => {
+  const { m } = manager(t);
+  const chromeDir = tempDir(t);
+  const a = path.join(chromeDir, "a.pdf");
+  const b = path.join(chromeDir, "a (1).pdf");
+  const bodyA = Buffer.from("first file contents");
+  const bodyB = Buffer.from("second file contents");
+  fs.writeFileSync(a, bodyA);
+  fs.writeFileSync(b, bodyB);
+
+  const [d1, d2] = await Promise.all([
+    m.importFile({ filepath: a, url: "blob:https://x/1", filename: "a.pdf", mime: "application/pdf" }),
+    m.importFile({ filepath: b, url: "blob:https://x/2", filename: "a.pdf", mime: "application/pdf" }),
+  ]);
+  assert.notEqual(d1.filepath, d2.filepath);
+  assert.ok(!fs.existsSync(a) && !fs.existsSync(b));
+  const saved = [fs.readFileSync(d1.filepath).toString(), fs.readFileSync(d2.filepath).toString()].sort();
+  assert.deepEqual(saved, ["first file contents", "second file contents"]);
+});
+
+test("importFile rejects UNC and extended device paths, strips huge data: URLs, and keeps incognito jobs off disk", async (t) => {
+  const { m } = manager(t);
+  const root = tempDir(t);
+  for (const bad of ["\\\\?\\C:\\Windows\\win.ini", "\\\\.\\PhysicalDrive0", "\\\\localhost\\C$\\Windows\\win.ini", "//server/share/a.txt"]) {
+    await assert.rejects(m.importFile({ filepath: bad }), /not valid/);
+  }
+  const src = path.join(root, "secret.png");
+  fs.writeFileSync(src, Buffer.from("png"));
+  const bigData = "data:image/png;base64," + "A".repeat(1.5e6);
+  const d = await m.importFile({ filepath: src, url: bigData, filename: "secret.png", mime: "image/png", incognito: true });
+  assert.equal(m.get(d.id).url, "data:image/png");
+  assert.equal(m.get(d.id).incognito, true);
+  // Incognito jobs must not be written to downloads.json.
+  const onDisk = JSON.parse(fs.readFileSync(m.file, "utf8"));
+  assert.deepEqual(onDisk, []);
+});
+
+test("takeOver resumes Chrome when an unexpected error happens after pausing", async () => {
+  const ext = loadExtension({ items: inProgress(7) });
+  ext.ctx.chrome.downloads.search = async () => { throw new Error("boom"); };
+  await assert.rejects(ext.ctx.takeOver(item()), /boom/);
+  assert.deepEqual(ext.log.filter((e) => e[0] === "pause" || e[0] === "resume"), [["pause", 7], ["resume", 7]]);
 });

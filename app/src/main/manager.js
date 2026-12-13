@@ -140,13 +140,43 @@ function delIndex(map, key, job) {
   if (!set.size) map.delete(key);
 }
 
-function uniquePath(file) {
-  if (!fs.existsSync(file)) return file;
+function uniquePath(file, reserved) {
+  const key = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const taken = (p) => (reserved && reserved.has(key(p))) || fs.existsSync(p);
+  if (!taken(file)) return file;
   const { dir, name, ext } = path.parse(file);
   for (let i = 2; ; i++) {
     const next = path.join(dir, `${name} (${i})${ext}`);
-    if (!fs.existsSync(next)) return next;
+    if (!taken(next)) return next;
   }
+}
+
+const LOCKED_CODES = new Set(["EBUSY", "EPERM", "EACCES"]);
+
+async function unlinkWithRetry(file) {
+  let lastErr;
+  for (const wait of [0, 50, 150, 300]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      await fs.promises.unlink(file);
+      return;
+    } catch (e) {
+      if (e.code === "ENOENT") return;
+      lastErr = e;
+      if (!LOCKED_CODES.has(e.code)) throw e;
+    }
+  }
+  throw lastErr;
+}
+
+// Strips huge base64 payloads from data: URLs and caps stored URL length.
+function cleanImportUrl(url, mime) {
+  const s = String(url || "");
+  if (/^data:/i.test(s)) {
+    const head = s.slice(5).split(/[;,]/)[0].trim();
+    return `data:${head || String(mime || "").trim()}`.slice(0, 200);
+  }
+  return s.slice(0, 2048);
 }
 
 // googlevideo links carry their expiry time (seconds) in the "expire" parameter.
@@ -255,6 +285,8 @@ class Manager extends EventEmitter {
     // id -> the browser's Cookie header for a file download. Never saved, so after a
     // restart the download goes on without it.
     this.cookies = new Map();
+    // Target file paths currently being claimed by concurrent imports or finishes.
+    this.reservedPaths = new Set();
     // Caps all downloads together. A download with a limit of its own also has a Limiter of its own, in its runtime.
     this.limit = new Limiter(this.globalRate());
     settings.on?.("change", () => this.limitsChanged());
@@ -375,9 +407,10 @@ class Manager extends EventEmitter {
   save() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    const parts = new Array(this.jobs.size);
-    let i = 0;
-    for (const j of this.jobs.values()) parts[i++] = this._serializeJob(j);
+    const parts = [];
+    for (const j of this.jobs.values()) {
+      if (!j.incognito) parts.push(this._serializeJob(j));
+    }
     const data = `[${parts.join(",")}]`;
     const tmp = this.file + ".tmp";
     try {
@@ -762,7 +795,9 @@ class Manager extends EventEmitter {
   }
 
   // A normal file download, from the browser extension or a pasted link.
-  async draftFile({ url, filename, referrer, cookies, userAgent, mime, fallbackUrl, fallbackCookies, acceptLanguage }) {
+  async draftFile({ url, filename, referrer, cookies, userAgent, mime, fallbackUrl, fallbackCookies, acceptLanguage, incognito }) {
+    // One shared deadline across both tries so a redirected download stays within Chrome's SW timeout.
+    const signal = AbortSignal.timeout(20000);
     const attempt = async (targetUrl, targetCookies) => {
       let parsed;
       try {
@@ -781,7 +816,7 @@ class Manager extends EventEmitter {
 
       // Check the link before taking the download from the browser, so a link that
       // only works inside the browser can go back to it.
-      const info = await probe(targetCookies ? { ...st, headers: { ...headers, Cookie: targetCookies } } : st, AbortSignal.timeout(20000));
+      const info = await probe(targetCookies ? { ...st, headers: { ...headers, Cookie: targetCookies } } : st, signal);
       const name = safeFileName(filename || info.filename || nameFromUrl(info.finalUrl) || nameFromUrl(targetUrl) || "download");
       const wantsPage = info.attachment || /html/.test(mime || "") || /\.html?$/i.test(name);
       if (info.type === "text/html" && !wantsPage) throw new Error("This link opens a web page, not a file");
@@ -796,7 +831,11 @@ class Manager extends EventEmitter {
       got = await attempt(url, cookies);
     } catch (err) {
       if (fallbackUrl && fallbackUrl !== url && /^https?:/i.test(fallbackUrl)) {
-        got = await attempt(fallbackUrl, fallbackCookies || "");
+        try {
+          got = await attempt(fallbackUrl, fallbackCookies || "");
+        } catch {
+          throw err;
+        }
       } else {
         throw err;
       }
@@ -810,28 +849,41 @@ class Manager extends EventEmitter {
       status: "queued", error: "", filepath: "", created: Date.now(), finished: null, resumable: got.info.ranges, mime: got.info.type,
       cookies: got.cookies, // commit() moves this into this.cookies
     };
+    if (incognito) job.incognito = true;
     return job;
   }
 
   // Imports a download that only the browser could fetch (such as blob:, data:, POST or bot-gated files)
   // once Chrome finishes saving it, moving it into Downy's Downloads folder.
-  async importFile({ filepath, url = "", filename = "", mime = "" }) {
+  async importFile({ filepath, url = "", filename = "", mime = "", incognito = false }) {
     if (typeof filepath !== "string" || !filepath.trim() || !path.isAbsolute(filepath)) {
       throw new Error("That file path is not valid");
     }
-    const src = path.resolve(filepath);
-    const blocked = [process.env.WINDIR, process.env.SystemRoot, process.env.ProgramFiles, process.env["ProgramFiles(x86)"]]
-      .filter(Boolean)
-      .map((d) => path.resolve(d).toLowerCase());
-    const srcLower = src.toLowerCase();
-    if (blocked.some((d) => srcLower === d || srcLower.startsWith(d + path.sep))) {
-      throw new Error("Downy cannot import system files");
+    // Reject UNC paths (prevents SMB connections) and Windows extended/device prefixes before touching disk.
+    if (/^(\\\\|\/\/)/.test(filepath)) {
+      throw new Error("That file path is not valid");
     }
+    const src = path.resolve(filepath);
     let stat;
     try {
       stat = await fs.promises.lstat(src);
     } catch {
       throw new Error("The downloaded file is no longer on disk");
+    }
+    // Resolve symlinks, parent junctions, and 8.3 short names (e.g. PROGRA~1) to their canonical path.
+    let realSrc;
+    try {
+      realSrc = await (fs.promises.realpath.native ? fs.promises.realpath.native(src) : fs.promises.realpath(src));
+    } catch {
+      throw new Error("The downloaded file is no longer on disk");
+    }
+    const norm = (p) => p.replace(/^\\\\\?\\/, "").toLowerCase();
+    const blocked = [process.env.WINDIR, process.env.SystemRoot, process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramData]
+      .filter(Boolean)
+      .map((d) => norm(path.resolve(d)));
+    const srcNorm = norm(realSrc);
+    if (blocked.some((d) => srcNorm === d || srcNorm.startsWith(d + path.sep))) {
+      throw new Error("Downy cannot import system files");
     }
     if (!stat.isFile()) throw new Error("Downy can only import regular files");
 
@@ -840,28 +892,57 @@ class Manager extends EventEmitter {
     const now = Date.now();
     const id = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
     const job = {
-      id, url: String(url || ""), source: "web", title: name, filename: name, thumbnail: null, duration: 0,
+      id, url: cleanImportUrl(url, mime), source: "web", title: name, filename: name, thumbnail: null, duration: 0,
       kind: "file", ext, label: ext ? ext.toUpperCase() : "File", folder: FILES_DIR,
       mode: "segmented", streams: [], expected: stat.size, downloaded: stat.size, speed: 0, eta: null,
       status: "done", error: "", filepath: "", created: now, finished: now, resumable: false, mime: String(mime || ""),
     };
+    if (incognito) job.incognito = true;
     const destDir = this.targetDir(job);
-    const sameDir = path.resolve(path.dirname(src)).toLowerCase() === path.resolve(destDir).toLowerCase();
+    let realDestDir = destDir;
+    try {
+      realDestDir = await (fs.promises.realpath.native ? fs.promises.realpath.native(destDir) : fs.promises.realpath(destDir));
+    } catch {}
+    const sameDir = norm(path.dirname(realSrc)) === norm(realDestDir);
+    const keyOf = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
     let dest;
     if (sameDir && path.basename(src).toLowerCase() === name.toLowerCase()) {
       dest = src;
     } else {
-      dest = uniquePath(path.join(destDir, name));
+      // Reserve and claim atomically so concurrent imports with the same name never overwrite each other.
+      const base = path.join(destDir, name);
+      let reservedKey = "";
       try {
-        await fs.promises.rename(src, dest);
-      } catch {
+        for (;;) {
+          if (reservedKey) this.reservedPaths.delete(reservedKey);
+          dest = uniquePath(base, this.reservedPaths);
+          reservedKey = keyOf(dest);
+          this.reservedPaths.add(reservedKey);
+          try {
+            await fs.promises.link(src, dest);
+            break;
+          } catch (e) {
+            if (e.code === "EEXIST") continue;
+            if (e.code === "EXDEV" || e.code === "ENOSYS" || e.code === "EPERM" || e.code === "EACCES") {
+              try {
+                await fs.promises.copyFile(src, dest, fs.constants.COPYFILE_EXCL);
+                break;
+              } catch (ce) {
+                if (ce.code === "EEXIST") continue;
+                throw ce;
+              }
+            }
+            throw e;
+          }
+        }
         try {
-          await fs.promises.copyFile(src, dest);
-          await fs.promises.unlink(src).catch(() => {});
+          await unlinkWithRetry(src);
         } catch (e) {
           removeQuietly(dest);
           throw e;
         }
+      } finally {
+        if (reservedKey) this.reservedPaths.delete(reservedKey);
       }
     }
     job.filepath = dest;
