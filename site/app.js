@@ -337,9 +337,9 @@
     heroFileIcon.innerHTML = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[preset.icon]}</svg>`;
 
     if (seedMidway) {
-      // Advance far enough that uneven lanes finish and trigger a real work-steal split on first paint
+      // Advance until at least one uneven lane finishes and triggers a real work-steal split on first paint
       let fakeNow = 1000;
-      for (let step = 0; step < 72; step++) {
+      for (let step = 0; step < 120 && heroModel.steals < 1; step++) {
         fakeNow += 180;
         stepSegmentedModel(heroModel, 0.18, {
           baseSpeedMBs: preset.baseSpeed,
