@@ -82,24 +82,49 @@ function dispositionName(header) {
   return plain ? (plain[2] ?? plain[1]).trim() : "";
 }
 
+const RANGE_RETRY = new Set([400, 405, 416, 501]);
+
+function probeMeta(res) {
+  const disp = res.headers.get("content-disposition") || "";
+  return {
+    filename: dispositionName(disp),
+    attachment: /^\s*attachment\b/i.test(disp),
+    type: (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase(),
+    finalUrl: res.url,
+  };
+}
+
 async function probe(st, signal) {
   const res = await fetch(st.url, { headers: headersFor(st, "bytes=0-0"), signal });
+  let retry = false;
   try {
-    const meta = {
-      filename: dispositionName(res.headers.get("content-disposition")),
-      type: (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase(),
-      finalUrl: res.url,
-    };
+    const meta = probeMeta(res);
     if (res.status === 206) {
       const m = /\/(\d+)\s*$/.exec(res.headers.get("content-range") || "");
-      if (m) return { ...meta, size: Number(m[1]), ranges: true };
+      return m ? { ...meta, size: Number(m[1]), ranges: true } : { ...meta, size: 0, ranges: false };
     }
     if (res.status === 200) return { ...meta, size: Number(res.headers.get("content-length") || 0), ranges: false };
-    const err = new Error(`The server answered ${res.status}`);
-    err.status = res.status;
-    throw err;
+    if (RANGE_RETRY.has(res.status)) retry = true;
+    else {
+      const err = new Error(`The server answered ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
   } finally {
     res.body?.cancel().catch(() => {});
+  }
+  if (!retry) return null;
+  // Some servers (and 0-byte files) reject Range requests; fall back to a plain GET.
+  const plain = await fetch(st.url, { headers: { ...headersFor(st), "Accept-Encoding": "identity" }, signal });
+  try {
+    if (plain.status === 200) {
+      return { ...probeMeta(plain), size: Number(plain.headers.get("content-length") || 0), ranges: false };
+    }
+    const err = new Error(`The server answered ${plain.status}`);
+    err.status = plain.status;
+    throw err;
+  } finally {
+    plain.body?.cancel().catch(() => {});
   }
 }
 
@@ -388,10 +413,10 @@ async function single(st, { signal, onBytes, throttle }) {
   let writeError = null;
   const failed = new Promise((_, reject) => out.once("error", (e) => reject((writeError = e))));
   failed.catch(() => {});
-  const reader = res.body.getReader();
-  let ended = false;
+  const reader = res.body?.getReader();
+  let ended = !reader;
   try {
-    while (true) {
+    while (reader) {
       const { done, value: chunk } = await reader.read();
       if (done) {
         ended = true;
@@ -410,8 +435,10 @@ async function single(st, { signal, onBytes, throttle }) {
     if (signal.aborted) throw new AbortError();
     throw e;
   } finally {
-    if (!ended) reader.cancel().catch(() => {});
-    reader.releaseLock();
+    if (reader) {
+      if (!ended) reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
     if (!out.destroyed) await new Promise((r) => out.end(r));
   }
   if (writeError) throw writeError;

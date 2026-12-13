@@ -176,6 +176,9 @@ function startServer({ manager, cache, settings, tools, prompts, actions, token,
             url: String(data.url || ""), filename: String(data.filename || ""), referrer: String(data.referrer || ""),
             cookies: String(data.cookies || ""), userAgent: String(data.userAgent || ""), mime: String(data.mime || ""),
           };
+          if (data.fallbackUrl) spec.fallbackUrl = String(data.fallbackUrl);
+          if (data.fallbackCookies) spec.fallbackCookies = String(data.fallbackCookies);
+          if (data.acceptLanguage) spec.acceptLanguage = String(data.acceptLanguage);
           if (settings.get().confirm) return send(req, res, 200, { prompt: (await prompts.openFile(spec)).id });
           let d;
           if (settings.get().warnDuplicates) {
@@ -186,6 +189,17 @@ function startServer({ manager, cache, settings, tools, prompts, actions, token,
             }
             d = manager.commit(draft);
           } else d = await manager.addFile(spec);
+          if (settings.get().showOnStart) actions.show(d.id);
+          return send(req, res, 200, d);
+        }
+        // Imports a browser-only download (blob:, data:, POST, bot-gated) once Chrome finishes writing it.
+        case "/api/import": {
+          const d = await manager.importFile({
+            filepath: String(data.filepath || ""),
+            url: String(data.url || ""),
+            filename: String(data.filename || ""),
+            mime: String(data.mime || ""),
+          });
           if (settings.get().showOnStart) actions.show(d.id);
           return send(req, res, 200, d);
         }
