@@ -242,9 +242,10 @@ kbd {
 
 .sky-art {
   position: absolute;
-  inset: -40px 0 0;
+  inset: -48px -32px 0;
   background: var(--sky-base);
   isolation: isolate;
+  transform: translate3d(0, var(--sky-shift, 0px), 0);
 }
 
 .sky-art::before,
@@ -259,7 +260,6 @@ kbd {
   image-rendering: pixelated;
   filter: var(--sky-filter);
   opacity: 0.96;
-  transform: translate3d(0, var(--sky-shift, 0px), 0);
   transition: filter 420ms var(--ease-out);
   animation: skyDrift 28s ease-in-out infinite alternate;
 }
@@ -276,8 +276,8 @@ kbd {
 }
 
 @keyframes skyDrift {
-  0% { background-position: 78% 14%; }
-  100% { background-position: 68% 22%; }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-22px, 12px, 0); }
 }
 
 /* ---------------------------------------------------------------- top bar */
@@ -359,9 +359,8 @@ kbd {
 
 .theme-switch > .pill {
   position: absolute;
-  top: 3px;
+  top: 0;
   left: 0;
-  height: calc(100% - 6px);
   border-radius: 7px;
   pointer-events: none;
   background: var(--selected-fill);
@@ -586,9 +585,8 @@ kbd {
 
 .app-tabs > .pill {
   position: absolute;
-  top: 3px;
+  top: 0;
   left: 0;
-  height: calc(100% - 6px);
   border-radius: 6px;
   pointer-events: none;
   background: var(--selected-fill);
@@ -1074,6 +1072,10 @@ kbd {
 }
 
 .engine-bar-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
   font-size: 14px;
   font-weight: 600;
   color: var(--text);
@@ -1190,9 +1192,8 @@ kbd {
 
 .wb-tabs > .pill {
   position: absolute;
-  top: 4px;
+  top: 0;
   left: 0;
-  height: calc(100% - 8px);
   border-radius: 8px;
   pointer-events: none;
   background: var(--selected-fill);
@@ -1958,7 +1959,16 @@ kbd {
 
 @media (max-width: 480px) {
   .lane-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .lane-item {
+    padding: 8px 10px;
+  }
+
+  .lane-range {
+    font-size: 12px;
   }
 
   .hero-actions {

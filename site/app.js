@@ -19,13 +19,35 @@
       return;
     }
     pill.hidden = false;
-    const to = { x: target.offsetLeft, w: target.offsetWidth };
-    const from = pill.dataset.x ? { x: Number(pill.dataset.x), w: Number(pill.dataset.w) } : null;
+    const to = {
+      x: target.offsetLeft,
+      y: target.offsetTop,
+      w: target.offsetWidth,
+      h: target.offsetHeight,
+    };
+    const from = pill.dataset.x ? {
+      x: Number(pill.dataset.x),
+      y: Number(pill.dataset.y || 0),
+      w: Number(pill.dataset.w),
+      h: Number(pill.dataset.h || to.h),
+    } : null;
     pill.dataset.x = String(to.x);
+    pill.dataset.y = String(to.y);
     pill.dataset.w = String(to.w);
-    pill.style.transform = `translateX(${to.x}px)`;
+    pill.dataset.h = String(to.h);
+    pill.style.transform = `translate(${to.x}px, ${to.y}px)`;
     pill.style.width = `${to.w}px`;
-    if (instant || !from || (from.x === to.x && from.w === to.w) || reducedMotion.matches) return;
+    pill.style.height = `${to.h}px`;
+    if (instant || !from || (from.x === to.x && from.y === to.y && from.w === to.w && from.h === to.h) || reducedMotion.matches) return;
+
+    const sameRow = Math.abs(from.y - to.y) < 4;
+    if (!sameRow) {
+      pill.animate([
+        { transform: `translate(${from.x}px, ${from.y}px)`, width: `${from.w}px`, height: `${from.h}px` },
+        { transform: `translate(${to.x}px, ${to.y}px)`, width: `${to.w}px`, height: `${to.h}px` },
+      ], { duration: 280, easing: EASE_OUT });
+      return;
+    }
 
     const right = to.x > from.x;
     const fromR = from.x + from.w;
@@ -33,9 +55,9 @@
     const left = from.x + (to.x - from.x) * (right ? 0.2 : 0.8);
     const edge = fromR + (toR - fromR) * (right ? 0.8 : 0.2);
     pill.animate([
-      { transform: `translateX(${from.x}px)`, width: `${from.w}px`, easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
-      { transform: `translateX(${left}px) scaleY(.92)`, width: `${Math.max(12, edge - left)}px`, offset: 0.42, easing: EASE_OUT },
-      { transform: `translateX(${to.x}px)`, width: `${to.w}px` },
+      { transform: `translate(${from.x}px, ${from.y}px)`, width: `${from.w}px`, easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
+      { transform: `translate(${left}px, ${to.y}px) scaleY(.92)`, width: `${Math.max(12, edge - left)}px`, offset: 0.42, easing: EASE_OUT },
+      { transform: `translate(${to.x}px, ${to.y}px)`, width: `${to.w}px` },
     ], { duration: 360 });
   }
 
@@ -262,7 +284,7 @@
       icon: "video",
     },
     zip: {
-      file: "release-bundle-win64.zip (2 of 5 files)",
+      file: "sdk-bundle-win64.zip (2 of 5 files)",
       totalMB: 340,
       lanes: 6,
       baseSpeed: 74,
@@ -315,11 +337,11 @@
     heroFileIcon.innerHTML = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[preset.icon]}</svg>`;
 
     if (seedMidway) {
-      // Advance a few seconds so first paint immediately shows active uneven segments & a steal
+      // Advance far enough that uneven lanes finish and trigger a real work-steal split on first paint
       let fakeNow = 1000;
-      for (let step = 0; step < 36; step++) {
-        fakeNow += 200;
-        stepSegmentedModel(heroModel, 0.2, {
+      for (let step = 0; step < 72; step++) {
+        fakeNow += 180;
+        stepSegmentedModel(heroModel, 0.18, {
           baseSpeedMBs: preset.baseSpeed,
           speedCapMBs: heroSpeedCap,
           allowSteal: true,
@@ -346,13 +368,13 @@
       heroSpeedVal.textContent = "0.0";
       heroSubline.textContent = `${formatSize(heroModel.totalMB)} saved, ${heroModel.steals} work steals completed`;
       heroEventLog.textContent = "Part file renamed into place, all segments complete";
-      heroEventLog.className = "app-row-meta mono is-done";
+      heroEventLog.className = "app-row-meta is-done";
     } else if (state === "paused") {
       heroStateText.textContent = "Paused, offsets saved to disk";
       heroSpeedVal.textContent = "0.0";
       heroSubline.textContent = `${formatSize(downloaded)} of ${formatSize(heroModel.totalMB)}, ready to resume`;
       heroEventLog.textContent = "All segment offsets written to disk, resumes cleanly after restart";
-      heroEventLog.className = "app-row-meta mono";
+      heroEventLog.className = "app-row-meta";
     } else {
       const activeCount = heroModel.segments.filter((s) => !s.done).length;
       heroStateText.textContent = `Downloading across ${activeCount} active ${activeCount === 1 ? "lane" : "lanes"}`;
@@ -362,7 +384,7 @@
       const etaSec = Math.max(1, Math.round(remMB / speedShown));
       heroSubline.textContent = `${formatSize(downloaded)} of ${formatSize(heroModel.totalMB)}, ${etaSec}s left`;
       heroEventLog.textContent = heroModel.lastEvent;
-      heroEventLog.className = `app-row-meta mono ${heroModel.eventTone === "steal" ? "is-steal" : ""}`;
+      heroEventLog.className = `app-row-meta ${heroModel.eventTone === "steal" ? "is-steal" : ""}`;
     }
 
     heroPct.textContent = `${Math.round(pct)}%`;
@@ -468,7 +490,7 @@
     engBanner.textContent = now < engCrashFlashUntil
       ? "Process restarted — reloading saved offsets from disk..."
       : engModel.lastEvent;
-    engBanner.className = "engine-status mono";
+    engBanner.className = "engine-status";
     if (now < engCrashFlashUntil) engBanner.classList.add("is-steal");
     else if (engModel.eventTone === "warn") engBanner.classList.add("is-warn");
     else if (engModel.eventTone === "steal") engBanner.classList.add("is-steal");
@@ -568,74 +590,93 @@
 
   /* ---------------------------------------------- unified animation loop */
 
+  let rafId = 0;
+  let lastFrame = performance.now();
+  let lastHeroTextAt = 0;
+
+  function shouldRunLoop() {
+    if (reducedMotion.matches || document.hidden) return false;
+    return (heroVisible && !heroPaused) || engVisible;
+  }
+
+  function ensureLoop() {
+    if (rafId || !shouldRunLoop()) return;
+    lastFrame = performance.now();
+    rafId = requestAnimationFrame(tick);
+  }
+
   if ("IntersectionObserver" in window) {
     const io = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (entry.target === heroEl) heroVisible = entry.isIntersecting;
         if (entry.target === engineSection) engVisible = entry.isIntersecting;
       }
+      ensureLoop();
     }, { threshold: 0.08 });
     io.observe(heroEl);
     io.observe(engineSection);
   }
 
-  let lastFrame = performance.now();
-  let lastHeroTextAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) ensureLoop();
+  });
+
+  heroPauseBtn.addEventListener("click", () => ensureLoop());
+  heroRestartBtn.addEventListener("click", () => ensureLoop());
 
   function tick(now) {
+    rafId = 0;
+    if (!shouldRunLoop()) return;
+
     const dt = Math.min(0.06, Math.max(0.004, (now - lastFrame) / 1000));
     lastFrame = now;
 
-    if (!document.hidden && !reducedMotion.matches) {
-      if (heroVisible && !heroPaused) {
-        const preset = HERO_PRESETS[heroPresetKey];
-        const allDone = heroModel.segments.every((s) => s.done);
-        if (allDone) {
-          if (!heroModel.finishedAt) heroModel.finishedAt = now;
-          if (now - heroModel.finishedAt > 3600) {
-            initHeroSim(heroPresetKey, false);
-          }
-        } else {
-          const res = stepSegmentedModel(heroModel, dt, {
-            baseSpeedMBs: preset.baseSpeed,
-            speedCapMBs: heroSpeedCap,
-            allowSteal: true,
-            now,
-          });
-          if (res.stoleNow || res.allDone || now - lastHeroTextAt > 110) {
-            lastHeroTextAt = now;
-            updateHeroUI(now, res.speedMBs);
-          } else {
-            renderSegbar(heroSegbar, heroModel, now, "running");
-          }
+    if (heroVisible && !heroPaused) {
+      const preset = HERO_PRESETS[heroPresetKey];
+      const allDone = heroModel.segments.every((s) => s.done);
+      if (allDone) {
+        if (!heroModel.finishedAt) heroModel.finishedAt = now;
+        if (now - heroModel.finishedAt > 3600) {
+          initHeroSim(heroPresetKey, false);
         }
-      }
-
-      if (engVisible && now >= engCrashFlashUntil) {
-        const allDone = engModel.segments.every((s) => s.done);
-        if (allDone) {
-          if (!engModel.finishedAt) engModel.finishedAt = now;
-          if (now - engModel.finishedAt > 3400) {
-            initEngineSim(false);
-          }
+      } else {
+        const res = stepSegmentedModel(heroModel, dt, {
+          baseSpeedMBs: preset.baseSpeed,
+          speedCapMBs: heroSpeedCap,
+          allowSteal: true,
+          now,
+        });
+        if (res.stoleNow || res.allDone || now - lastHeroTextAt > 110) {
+          lastHeroTextAt = now;
+          updateHeroUI(now, res.speedMBs);
         } else {
-          stepSegmentedModel(engModel, dt, {
-            baseSpeedMBs: engSingleMode ? 24 : 58,
-            speedCapMBs: 0,
-            allowSteal: engAllowSteal && !engSingleMode,
-            now,
-          });
-          renderEngineUI(now);
+          renderSegbar(heroSegbar, heroModel, now, "running");
         }
       }
     }
 
-    requestAnimationFrame(tick);
+    if (engVisible && now >= engCrashFlashUntil) {
+      const allDone = engModel.segments.every((s) => s.done);
+      if (allDone) {
+        if (!engModel.finishedAt) engModel.finishedAt = now;
+        if (now - engModel.finishedAt > 3400) {
+          initEngineSim(false);
+        }
+      } else {
+        stepSegmentedModel(engModel, dt, {
+          baseSpeedMBs: engSingleMode ? 24 : 58,
+          speedCapMBs: 0,
+          allowSteal: engAllowSteal && !engSingleMode,
+          now,
+        });
+        renderEngineUI(now);
+      }
+    }
+
+    ensureLoop();
   }
 
-  if (!reducedMotion.matches) {
-    requestAnimationFrame(tick);
-  }
+  ensureLoop();
 
   /* -------------------------------------------- 3-mode feature workbench */
 
@@ -705,8 +746,18 @@
     if (!trimCanvas) return;
     const ctx = trimCanvas.getContext("2d");
     if (!ctx) return;
-    const w = trimCanvas.width;
-    const h = trimCanvas.height;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = trimCanvas.clientWidth || 480;
+    const cssH = trimCanvas.clientHeight || 220;
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (trimCanvas.width !== targetW || trimCanvas.height !== targetH) {
+      trimCanvas.width = targetW;
+      trimCanvas.height = targetH;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = cssW;
+    const h = cssH;
     const styles = getComputedStyle(document.documentElement);
     const accent = styles.getPropertyValue("--accent").trim() || "#8a7fe8";
     const accent2 = styles.getPropertyValue("--accent-2").trim() || "#6f8cff";
@@ -832,7 +883,7 @@
 
   /* -- Selective ZIP interactive tree -- */
   const ZIP_ENTRIES = [
-    { name: "downy-cli.exe", sizeMB: 24.8, flex: 12 },
+    { name: "render-tool.exe", sizeMB: 24.8, flex: 12 },
     { name: "changelog.md", sizeMB: 0.4, flex: 4 },
     { name: "debug-pdb-pack.bin", sizeMB: 1146.9, flex: 46 },
     { name: "raw-4k-footage.mov", sizeMB: 584.0, flex: 26 },
@@ -845,6 +896,8 @@
   const zipTransfer = document.getElementById("zipTransfer");
   const zipDest = document.getElementById("zipDest");
   const zipCrcStatus = document.getElementById("zipCrcStatus");
+  const zipTotalLabel = document.getElementById("zipTotalLabel");
+  if (zipTotalLabel) zipTotalLabel.textContent = `${formatSize(ZIP_TOTAL_MB)} archive (illustrative)`;
 
   function renderZipUI() {
     zipMap.innerHTML = "";
@@ -879,7 +932,7 @@
     zipTransfer.textContent = `${formatSize(pickedMB)} of ${formatSize(ZIP_TOTAL_MB)} (${pct.toFixed(1)}%)`;
     zipDest.textContent = picked.length === 1
       ? `Downloads\\${picked[0].name}`
-      : "Downloads\\release-bundle-win64\\";
+      : "Downloads\\sdk-bundle-win64\\";
     zipCrcStatus.textContent = `${picked.length} ${picked.length === 1 ? "entry" : "entries"} verified by size + CRC32`;
   }
 

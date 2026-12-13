@@ -39,15 +39,15 @@
 
       <div class="topbar-end">
         <div class="theme-switch" id="themeSwitch" role="group" aria-label="Sky theme">
-          <button type="button" class="theme-opt" data-theme-pick="original" aria-pressed="true">
+          <button type="button" class="theme-opt" data-theme-pick="original" aria-pressed="true" aria-label="Original theme">
             <span class="swatch swatch-original" aria-hidden="true"></span>
             <span>Original</span>
           </button>
-          <button type="button" class="theme-opt" data-theme-pick="ice" aria-pressed="false">
+          <button type="button" class="theme-opt" data-theme-pick="ice" aria-pressed="false" aria-label="Ice theme">
             <span class="swatch swatch-ice" aria-hidden="true"></span>
             <span>Ice</span>
           </button>
-          <button type="button" class="theme-opt" data-theme-pick="rose" aria-pressed="false">
+          <button type="button" class="theme-opt" data-theme-pick="rose" aria-pressed="false" aria-label="Rose theme">
             <span class="swatch swatch-rose" aria-hidden="true"></span>
             <span>Rose</span>
           </button>
@@ -174,7 +174,7 @@
                     <span class="app-row-title" id="heroFileName">ubuntu-24.04.2-desktop-amd64.iso</span>
                     <span class="app-row-pct mono" id="heroPct">0%</span>
                   </div>
-                  <div class="app-row-meta mono" id="heroEventLog">Range requests active, checkpoint saved to disk</div>
+                  <div class="app-row-meta" id="heroEventLog">Range requests active, checkpoint saved to disk</div>
                 </div>
               </div>
 
@@ -212,8 +212,8 @@
 
           <div class="engine-panel">
             <div class="engine-bar-head">
-              <span class="engine-bar-title">File offset map (0 MB to 800 MB)</span>
-              <span class="engine-status mono" id="engBanner">Checkpoint written every 1s</span>
+              <span class="engine-bar-title">File offset map (0 MB to 800 MB) <span class="sim-disclosure">Interactive simulation</span></span>
+              <span class="engine-status" id="engBanner">Checkpoint written every 1s</span>
             </div>
 
             <div class="segbar segbar-large" id="engineSegbar" aria-label="Detailed file byte map"></div>
@@ -312,7 +312,7 @@
                         <button type="button" class="trim-handle trim-handle-r" id="trimHandleR" aria-label="Clip end time" aria-valuemin="0" aria-valuemax="600" aria-valuenow="200"></button>
                       </div>
                     </div>
-                    <p class="trim-hint">Drag either handle or focus one and use Arrow keys (Shift for 10 s).</p>
+                    <p class="trim-hint">Drag either handle or focus one and use Arrow keys (Shift for 10 s). Interactive simulation.</p>
                   </div>
 
                   <div class="demo-readout">
@@ -343,15 +343,15 @@
 
                 <div class="wb-demo zip-demo">
                   <div class="zip-head">
-                    <span class="mono">release-bundle-win64.zip</span>
-                    <span class="mono zip-total">1.84 GB archive</span>
+                    <span class="mono">sdk-bundle-win64.zip</span>
+                    <span class="mono zip-total" id="zipTotalLabel">1.82 GB archive (illustrative)</span>
                   </div>
 
                   <ul class="zip-tree" id="zipTree">
                     <li>
                       <label class="zip-entry">
                         <input type="checkbox" data-zip-idx="0" checked>
-                        <span class="zip-path mono">bin/downy-cli.exe</span>
+                        <span class="zip-path mono">bin/render-tool.exe</span>
                         <span class="zip-size mono">24.8 MB</span>
                       </label>
                     </li>
@@ -396,11 +396,11 @@
                   <div class="demo-readout">
                     <div>
                       <span class="readout-label">Transfer size</span>
-                      <span class="readout-val mono" id="zipTransfer">25.2 MB of 1.84 GB (1.4%)</span>
+                      <span class="readout-val mono" id="zipTransfer">25.2 MB of 1.82 GB (1.4%)</span>
                     </div>
                     <div>
                       <span class="readout-label">Destination</span>
-                      <span class="readout-val mono" id="zipDest">Downloads\release-bundle-win64\</span>
+                      <span class="readout-val mono" id="zipDest">Downloads\sdk-bundle-win64\</span>
                     </div>
                   </div>
                 </div>
@@ -440,7 +440,7 @@
 
                   <div class="demo-readout">
                     <div>
-                      <span class="readout-label">How Downy handles it</span>
+                      <span class="readout-label">How Downy handles it (interactive example)</span>
                       <span class="readout-val" id="sortExplain">Hands over from Chrome with page cookies and referrer via 127.0.0.1:9614 using a local token.</span>
                     </div>
                   </div>
