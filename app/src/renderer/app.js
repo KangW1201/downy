@@ -1825,6 +1825,14 @@ function defaultHint() {
     : "YouTube files are sorted by format, other files go into Downloads");
 }
 
+// How many links pasted text holds, counted the way the main process splits them: a link inside
+// another one's query or path, like "?u=https://...", is not counted.
+function linkCount(text) {
+  let n = 0;
+  for (const m of text.matchAll(/https?:\/\//gi)) if (!m.index || !/[=&?/%]/.test(text[m.index - 1])) n++;
+  return n;
+}
+
 function isYoutube(url) {
   try {
     return /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(new URL(url).hostname);
@@ -2013,6 +2021,7 @@ function renderPicker() {
   if (state.picker.zip) return renderZip(p);
   if (state.picker.dupe) return renderDupe(p);
   if (state.picker.grab) return renderGrab(p);
+  if (state.picker.paste) return renderPaste(p);
   if (state.picker.playlist) return renderPlaylist(p);
   const { info } = state.picker;
   const head = el("div", "pick-head");
@@ -2516,13 +2525,15 @@ function wire() {
       $("url").focus();
       return;
     }
-    if (isYoutube(url)) getFormats(url);
+    if (linkCount(url) > 1) openPaste(url, takeLink);
+    else if (isYoutube(url)) getFormats(url);
     else addFile(url);
   });
   $("scheduleBtn").onclick = () => {
     state.scheduleMode = !state.scheduleMode;
     $("scheduleBtn").setAttribute("aria-pressed", String(state.scheduleMode));
     defaultHint();
+    if (state.picker?.paste) renderPicker(); // its button says Download or Schedule
   };
   $("url").addEventListener("input", () => {
     if (state.picker) closePicker();
@@ -2531,6 +2542,7 @@ function wire() {
 
   // Pasting a YouTube link anywhere fills the box and reads its formats.
   const takeLink = (text) => {
+    cancelPaste();
     $("url").value = text;
     if (isYoutube(text)) getFormats(text);
     else if (isZipLink(text)) checkZip(text);
@@ -2539,21 +2551,36 @@ function wire() {
       setHint(state.scheduleMode ? "Press Enter to add this file to the schedule" : "Press Enter to download this file into Downloads", false, "arrowDown");
     }
   };
+  // Text with several links opens the paste picker. One link works as before.
+  const takeText = (raw) => {
+    const text = raw.trim();
+    // openPaste hands the text back to takeLink when it holds one link after all, like the same link twice
+    // or a link with surrounding words.
+    if (linkCount(text) > 1) openPaste(text, takeLink);
+    else if (/^https?:\/\/\S+$/i.test(text)) takeLink(text);
+    else if (linkCount(text) === 1) openPaste(text, takeLink);
+  };
   document.addEventListener("paste", (e) => {
     if (e.target.closest("input") && e.target.id !== "url") return;
     const text = (e.clipboardData?.getData("text") || "").trim();
-    if (!/^https?:\/\//i.test(text)) return;
+    if (linkCount(text) < 2 && !/^https?:\/\//i.test(text)) return;
     e.preventDefault();
-    takeLink(text);
+    takeText(text);
   });
-  // A dropped link or file must not open in the window. A dropped web link works like a pasted one.
+  // A dropped link or file must not open in the window. A dropped web link works like a pasted one,
+  // and so does a dropped text file of links.
   document.addEventListener("dragover", (e) => e.preventDefault());
   document.addEventListener("drop", (e) => {
     e.preventDefault();
     const data = e.dataTransfer;
-    const listed = (data?.getData("text/uri-list") || "").split(/\r?\n/).find((l) => l.trim() && !l.startsWith("#"));
-    const text = (listed || data?.getData("text/plain") || "").trim();
-    if (/^https?:\/\//i.test(text)) takeLink(text);
+    const file = data?.files?.[0];
+    if (file && (/\.txt$/i.test(file.name) || file.type === "text/plain")) {
+      if (file.size > 4 * 1024 * 1024) return setHint("That text file is too big to read links from", true, "alert");
+      file.text().then(takeText, () => setHint("Downy could not read that file", true, "alert"));
+      return;
+    }
+    const listed = (data?.getData("text/uri-list") || "").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).join("\n");
+    takeText(listed || data?.getData("text/plain") || "");
   });
   $("search").addEventListener("input", (e) => {
     setQuery(e.target.value);

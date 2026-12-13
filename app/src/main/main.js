@@ -2,7 +2,7 @@ const path = require("path");
 const fs = require("fs");
 const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, Notification, nativeImage, clipboard, screen } = require("electron");
 const tools = require("./tools");
-const { InfoCache, isYoutubeUrl, isHttpUrl, isSingleVideo, playlistUrl, quality, publicQualities, buildOptions, publicOptions, storyboard } = require("./formats");
+const { InfoCache, isYoutubeUrl, isHttpUrl, isSingleVideo, singleVideoId, playlistUrl, quality, publicQualities, buildOptions, publicOptions, storyboard } = require("./formats");
 const { Settings } = require("./settings");
 const { Manager } = require("./manager");
 const { Scheduler } = require("./scheduler");
@@ -14,6 +14,7 @@ const { Installer } = require("./installer");
 const { Prompts } = require("./prompt");
 const { parseClip } = require("./clip");
 const { readZip, zipView, chooseEntries } = require("./zip");
+const { parsePaste, MAX_LINKS } = require("./grab");
 const subtitles = require("./subtitles");
 const { fromApp, lockDown } = require("./guard");
 const { testVar } = require("./dev");
@@ -521,6 +522,31 @@ if (!app.requestSingleInstanceLock()) {
     const result = await manager.addLinks(links, { referrer: listing.page, userAgent, cookies, schedule: !!schedule });
     if (grabbed?.listing.id === id) grabbed = null; // drops the cookies once they are with the downloads
     return result;
+  });
+  // Several links pasted, dropped or typed into the composer at once, sorted into videos and files.
+  // Links Downy already has come back in `have` by entry id, so they start unticked.
+  handle("paste:parse", (input) => {
+    if (typeof input !== "string" && !Array.isArray(input)) throw new Error("There are no links in that text");
+    const { entries, hasVideos, hasFiles } = parsePaste(input);
+    let have = [];
+    if (settings.get().warnDuplicates !== false) {
+      const videos = new Set(manager.haveVideos(entries.filter((e) => e.kind === "video").map((e) => e.videoId)));
+      const owned = manager.haveUrls(entries.filter((e) => e.kind === "file").map((e) => e.url));
+      have = entries.filter((e) => (e.kind === "video" ? videos.has(e.videoId) : owned.has(e.url))).map((e) => e.id);
+    }
+    return { entries, hasVideos, hasFiles, qualities: hasVideos ? publicQualities() : [], have };
+  });
+  // The links picked in the paste picker, in the pasted order. qualityId is for the YouTube videos among them.
+  handle("paste:download", async (items, qualityId, schedule) => {
+    if (!Array.isArray(items) || !items.length) throw new Error("Pick at least one link");
+    const links = items.slice(0, MAX_LINKS).map((l) => {
+      if (!l || typeof l !== "object" || !isHttpUrl(l.url)) throw new Error("Downy can only download http and https links");
+      const video = l.kind === "video" && singleVideoId(l.url);
+      return video
+        ? { kind: "video", url: `https://www.youtube.com/watch?v=${video}`, videoId: video, name: String(l.name || ""), thumbnail: `https://i.ytimg.com/vi/${video}/mqdefault.jpg` }
+        : { kind: "file", url: l.url, name: String(l.name || "") };
+    });
+    return manager.addPasted(links, { qualityId: String(qualityId || "v1080"), schedule: !!schedule });
   });
   handle("pause", (id) => manager.pause(id));
   handle("resume", (id) => manager.resume(id));

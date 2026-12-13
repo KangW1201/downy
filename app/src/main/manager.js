@@ -140,13 +140,43 @@ function delIndex(map, key, job) {
   if (!set.size) map.delete(key);
 }
 
-function uniquePath(file) {
-  if (!fs.existsSync(file)) return file;
+function uniquePath(file, reserved) {
+  const key = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const taken = (p) => (reserved && reserved.has(key(p))) || fs.existsSync(p);
+  if (!taken(file)) return file;
   const { dir, name, ext } = path.parse(file);
   for (let i = 2; ; i++) {
     const next = path.join(dir, `${name} (${i})${ext}`);
-    if (!fs.existsSync(next)) return next;
+    if (!taken(next)) return next;
   }
+}
+
+const LOCKED_CODES = new Set(["EBUSY", "EPERM", "EACCES"]);
+
+async function unlinkWithRetry(file) {
+  let lastErr;
+  for (const wait of [0, 50, 150, 300]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      await fs.promises.unlink(file);
+      return;
+    } catch (e) {
+      if (e.code === "ENOENT") return;
+      lastErr = e;
+      if (!LOCKED_CODES.has(e.code)) throw e;
+    }
+  }
+  throw lastErr;
+}
+
+// Strips huge base64 payloads from data: URLs and caps stored URL length.
+function cleanImportUrl(url, mime) {
+  const s = String(url || "");
+  if (/^data:/i.test(s)) {
+    const head = s.slice(5).split(/[;,]/)[0].trim();
+    return `data:${head || String(mime || "").trim()}`.slice(0, 200);
+  }
+  return s.slice(0, 2048);
 }
 
 // googlevideo links carry their expiry time (seconds) in the "expire" parameter.
@@ -255,6 +285,8 @@ class Manager extends EventEmitter {
     // id -> the browser's Cookie header for a file download. Never saved, so after a
     // restart the download goes on without it.
     this.cookies = new Map();
+    // Target file paths currently being claimed by concurrent imports or finishes.
+    this.reservedPaths = new Set();
     // Caps all downloads together. A download with a limit of its own also has a Limiter of its own, in its runtime.
     this.limit = new Limiter(this.globalRate());
     settings.on?.("change", () => this.limitsChanged());
@@ -375,9 +407,10 @@ class Manager extends EventEmitter {
   save() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    const parts = new Array(this.jobs.size);
-    let i = 0;
-    for (const j of this.jobs.values()) parts[i++] = this._serializeJob(j);
+    const parts = [];
+    for (const j of this.jobs.values()) {
+      if (!j.incognito) parts.push(this._serializeJob(j));
+    }
     const data = `[${parts.join(",")}]`;
     const tmp = this.file + ".tmp";
     try {
@@ -734,7 +767,7 @@ class Manager extends EventEmitter {
     return {
       id: crypto.randomUUID().replace(/-/g, "").slice(0, 12), url: entry.url, source: "youtube", videoId: entry.id,
       title: entry.title, thumbnail: entry.thumbnail, duration: entry.duration || 0,
-      pick: q.id, sub: safeName(listTitle), kind: q.kind, height: q.height || null, label: q.label, folder: q.folder,
+      pick: q.id, sub: listTitle ? safeName(listTitle) : "", kind: q.kind, height: q.height || null, label: q.label, folder: q.folder,
       selector: "", mode: "segmented", streams: [], expected: 0, downloaded: 0, speed: 0, eta: null,
       status: "queued", error: "", filepath: "", created: Date.now(), finished: null,
     };
@@ -762,40 +795,177 @@ class Manager extends EventEmitter {
   }
 
   // A normal file download, from the browser extension or a pasted link.
-  async draftFile({ url, filename, referrer, cookies, userAgent, mime }) {
-    let parsed;
-    try {
-      parsed = new URL(url);
-    } catch {
-      throw new Error("That is not a valid link");
-    }
-    if (!/^https?:$/.test(parsed.protocol)) throw new Error("Downy can only download http and https links");
-    const headers = {
-      "User-Agent": userAgent || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
-      Accept: "*/*",
-    };
-    if (referrer) headers.Referer = referrer;
-    const st = { role: "file", formatId: "", ext: "", protocol: parsed.protocol.slice(0, -1), url, headers, size: 0, path: "", segments: null, index: 0 };
+  async draftFile({ url, filename, referrer, cookies, userAgent, mime, fallbackUrl, fallbackCookies, acceptLanguage, incognito }) {
+    // One shared deadline across both tries so a redirected download stays within Chrome's SW timeout.
+    const signal = AbortSignal.timeout(20000);
+    const attempt = async (targetUrl, targetCookies) => {
+      let parsed;
+      try {
+        parsed = new URL(targetUrl);
+      } catch {
+        throw new Error("That is not a valid link");
+      }
+      if (!/^https?:$/.test(parsed.protocol)) throw new Error("Downy can only download http and https links");
+      const headers = {
+        "User-Agent": userAgent || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+        Accept: "*/*",
+      };
+      if (referrer) headers.Referer = referrer;
+      if (acceptLanguage) headers["Accept-Language"] = acceptLanguage;
+      const st = { role: "file", formatId: "", ext: "", protocol: parsed.protocol.slice(0, -1), url: targetUrl, headers, size: 0, path: "", segments: null, index: 0 };
 
-    // Check the link before taking the download from the browser, so a link that
-    // only works inside the browser can go back to it.
-    const info = await probe(cookies ? { ...st, headers: { ...headers, Cookie: cookies } } : st, AbortSignal.timeout(20000));
-    const name = safeFileName(filename || info.filename || nameFromUrl(info.finalUrl) || nameFromUrl(url) || "download");
-    const wantsPage = /html/.test(mime || "") || /\.html?$/i.test(name);
-    if (info.type === "text/html" && !wantsPage) throw new Error("This link opens a web page, not a file");
-    st.size = info.size;
-    st.ranges = info.ranges;
-    st.ext = path.extname(name).slice(1).toLowerCase();
+      // Check the link before taking the download from the browser, so a link that
+      // only works inside the browser can go back to it.
+      const info = await probe(targetCookies ? { ...st, headers: { ...headers, Cookie: targetCookies } } : st, signal);
+      const name = safeFileName(filename || info.filename || nameFromUrl(info.finalUrl) || nameFromUrl(targetUrl) || "download");
+      const wantsPage = info.attachment || /html/.test(mime || "") || /\.html?$/i.test(name);
+      if (info.type === "text/html" && !wantsPage) throw new Error("This link opens a web page, not a file");
+      st.size = info.size;
+      st.ranges = info.ranges;
+      st.ext = path.extname(name).slice(1).toLowerCase();
+      return { url: targetUrl, cookies: targetCookies || "", st, info, name };
+    };
+
+    let got;
+    try {
+      got = await attempt(url, cookies);
+    } catch (err) {
+      if (fallbackUrl && fallbackUrl !== url && /^https?:/i.test(fallbackUrl)) {
+        try {
+          got = await attempt(fallbackUrl, fallbackCookies || "");
+        } catch {
+          throw err;
+        }
+      } else {
+        throw err;
+      }
+    }
 
     const id = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
     const job = {
-      id, url, source: "web", title: name, filename: name, thumbnail: null, duration: 0,
-      kind: "file", ext: st.ext, label: st.ext ? st.ext.toUpperCase() : "File", folder: FILES_DIR,
-      mode: "segmented", streams: [st], expected: st.size || 0, downloaded: 0, speed: 0, eta: null,
-      status: "queued", error: "", filepath: "", created: Date.now(), finished: null, resumable: info.ranges, mime: info.type,
-      cookies: cookies || "", // commit() moves this into this.cookies
+      id, url: got.url, source: "web", title: got.name, filename: got.name, thumbnail: null, duration: 0,
+      kind: "file", ext: got.st.ext, label: got.st.ext ? got.st.ext.toUpperCase() : "File", folder: FILES_DIR,
+      mode: "segmented", streams: [got.st], expected: got.st.size || 0, downloaded: 0, speed: 0, eta: null,
+      status: "queued", error: "", filepath: "", created: Date.now(), finished: null, resumable: got.info.ranges, mime: got.info.type,
+      cookies: got.cookies, // commit() moves this into this.cookies
     };
+    if (incognito) job.incognito = true;
     return job;
+  }
+
+  // Imports a download that only the browser could fetch (such as blob:, data:, POST or bot-gated files)
+  // once Chrome finishes saving it, moving it into Downy's Downloads folder.
+  async importFile({ filepath, url = "", filename = "", mime = "", incognito = false }) {
+    if (typeof filepath !== "string" || !filepath.trim() || !path.isAbsolute(filepath)) {
+      throw new Error("That file path is not valid");
+    }
+    // Reject UNC paths (prevents SMB connections) and Windows extended/device prefixes before touching disk.
+    if (/^(\\\\|\/\/)/.test(filepath)) {
+      throw new Error("That file path is not valid");
+    }
+    const src = path.resolve(filepath);
+    let stat;
+    try {
+      stat = await fs.promises.lstat(src);
+    } catch {
+      throw new Error("The downloaded file is no longer on disk");
+    }
+    // Resolve symlinks, parent junctions, and 8.3 short names (e.g. PROGRA~1) to their canonical path.
+    let realSrc;
+    try {
+      realSrc = await (fs.promises.realpath.native ? fs.promises.realpath.native(src) : fs.promises.realpath(src));
+    } catch {
+      throw new Error("The downloaded file is no longer on disk");
+    }
+    const realPath = async (p) => {
+      try {
+        return await (fs.promises.realpath.native ? fs.promises.realpath.native(p) : fs.promises.realpath(p));
+      } catch {
+        return path.resolve(p);
+      }
+    };
+    const norm = (p) => p.replace(/^\\\\\?\\/, "").toLowerCase();
+    const blocked = (await Promise.all(
+      [process.env.WINDIR, process.env.SystemRoot, process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramData]
+        .filter(Boolean)
+        .map((d) => realPath(d)),
+    )).map(norm);
+    const srcNorm = norm(realSrc);
+    if (blocked.some((d) => srcNorm === d || srcNorm.startsWith(d + path.sep))) {
+      throw new Error("Downy cannot import system files");
+    }
+    if (!stat.isFile()) throw new Error("Downy can only import regular files");
+
+    const name = safeFileName(filename || path.basename(src) || "download");
+    const ext = path.extname(name).slice(1).toLowerCase();
+    const now = Date.now();
+    const id = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    const job = {
+      id, url: cleanImportUrl(url, mime), source: "web", title: name, filename: name, thumbnail: null, duration: 0,
+      kind: "file", ext, label: ext ? ext.toUpperCase() : "File", folder: FILES_DIR,
+      mode: "segmented", streams: [], expected: stat.size, downloaded: stat.size, speed: 0, eta: null,
+      status: "done", error: "", filepath: "", created: now, finished: now, resumable: false, mime: String(mime || ""),
+    };
+    if (incognito) job.incognito = true;
+    const destDir = this.targetDir(job);
+    let realDestDir = destDir;
+    try {
+      realDestDir = await (fs.promises.realpath.native ? fs.promises.realpath.native(destDir) : fs.promises.realpath(destDir));
+    } catch {}
+    const sameDir = norm(path.dirname(realSrc)) === norm(realDestDir);
+    const keyOf = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+    let dest;
+    if (sameDir && path.basename(src).toLowerCase() === name.toLowerCase()) {
+      dest = src;
+    } else {
+      // Reserve and claim atomically so concurrent imports with the same name never overwrite each other.
+      const base = path.join(destDir, name);
+      let reservedKey = "";
+      try {
+        for (;;) {
+          if (reservedKey) this.reservedPaths.delete(reservedKey);
+          dest = uniquePath(base, this.reservedPaths);
+          reservedKey = keyOf(dest);
+          this.reservedPaths.add(reservedKey);
+          try {
+            await fs.promises.link(src, dest);
+            break;
+          } catch (e) {
+            if (e.code === "EEXIST") continue;
+            if (e.code === "EXDEV" || e.code === "ENOSYS" || e.code === "EPERM" || e.code === "EACCES") {
+              try {
+                await fs.promises.copyFile(src, dest, fs.constants.COPYFILE_EXCL);
+                break;
+              } catch (ce) {
+                if (ce.code === "EEXIST") continue;
+                throw ce;
+              }
+            }
+            throw e;
+          }
+        }
+        try {
+          await unlinkWithRetry(src);
+        } catch (e) {
+          removeQuietly(dest);
+          throw e;
+        }
+      } finally {
+        if (reservedKey) this.reservedPaths.delete(reservedKey);
+      }
+    }
+    job.filepath = dest;
+    job.filename = path.basename(dest);
+    job.title = job.filename;
+    job.order = this.lastOrder() + 1;
+    this.jobs.set(job.id, job);
+    this._indexJob(job);
+    this._orderDirty = true;
+    this.save();
+    this.changed();
+    const pub = this._publicCached(job);
+    this.emit("finished", pub);
+    return pub;
   }
 
   // Files picked in the link grabber: [{ url, name }]. Each link is checked, 6 at a time, then the ones that
@@ -812,6 +982,34 @@ class Manager extends EventEmitter {
     const checked = await eachLimited(links, 6, (l) => this.draftFile({ url: l.url, referrer, userAgent, cookies: cookieFor(l.url) }));
     const drafts = checked.filter((r) => r.ok).map((r) => r.value);
     const failed = checked.flatMap((r, i) => (r.ok ? [] : [{ name: links[i].name || links[i].url, error: r.error }]));
+    if (!drafts.length) {
+      throw new Error(failed.length === 1 ? failed[0].error : `None of the ${failed.length} links could be downloaded. The first one says: ${failed[0]?.error}`);
+    }
+    const { batch } = this.commitBatch(drafts, { schedule }, "all");
+    return { batch, added: drafts.length, failed };
+  }
+
+  // Links picked in the paste picker: [{ url, name, kind, videoId, thumbnail }]. A YouTube video is drafted
+  // like a playlist video, at qualityId, into YouTube/<format> with no playlist folder, so adding it asks
+  // YouTube nothing. Any other link is checked, 6 at a time, like addLinks. The ones that work are added
+  // as one batch in the pasted order, and the ones that fail are listed with the reason.
+  async addPasted(items, { qualityId = "v1080", schedule = false } = {}) {
+    const videos = items.filter((l) => l.kind === "video");
+    if (videos.length && !quality(qualityId)) throw new Error("That quality is not available");
+    const fileItems = items.filter((l) => l.kind !== "video");
+    const checked = await eachLimited(fileItems, 6, (l) => this.draftFile({ url: l.url }));
+    const drafts = [];
+    const failed = [];
+    let f = 0;
+    for (const l of items) {
+      if (l.kind === "video") {
+        drafts.push(this.draftEntry({ id: l.videoId, url: l.url, title: l.name || l.url, duration: 0, thumbnail: l.thumbnail }, qualityId, ""));
+        continue;
+      }
+      const r = checked[f++];
+      if (r.ok) drafts.push(r.value);
+      else failed.push({ name: l.name || l.url, error: r.error });
+    }
     if (!drafts.length) {
       throw new Error(failed.length === 1 ? failed[0].error : `None of the ${failed.length} links could be downloaded. The first one says: ${failed[0]?.error}`);
     }

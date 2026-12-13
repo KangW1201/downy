@@ -2,6 +2,7 @@
 // point at files, sorted into types the picker can filter by.
 const crypto = require("crypto");
 const path = require("path");
+const { singleVideoId } = require("./formats");
 
 const MAX_LINKS = 1000;
 
@@ -99,6 +100,98 @@ function parseGrab(page, links) {
   };
 }
 
+// ----------------------------------------------------------------- pasted links
+
+// A link starts at http:// or https:// unless it sits inside another link's query or path,
+// so "?u=https://..." stays one link while "Mirror:https://..." and "1.https://..." still split.
+const URL_START = /https?:\/\//gi;
+const INSIDE_URL = /[=&?/%]/;
+const URL_STOP = /[\s<>"'`。、！？，；：「」『』【】《》〈〉（）]/;
+const TRAILING = ".,;:!?*([{。、！？，；：";
+const CLOSING = { ")": "(", "]": "[", "}": "{", "）": "（", "」": "「", "』": "『", "】": "【", "》": "《", "〉": "〈" };
+const count = (s, c) => s.split(c).length - 1;
+
+// Drops what a sentence, a list or Markdown puts after a link: a full stop, a comma, or a bracket
+// that closes one the link never opened.
+function trimUrl(u) {
+  for (;;) {
+    const c = u.slice(-1);
+    if (TRAILING.includes(c) || (CLOSING[c] && count(u, c) > count(u, CLOSING[c]))) u = u.slice(0, -1);
+    else return u;
+  }
+}
+
+// Every http and https link in pasted text, in order, once each, without its #part, at most MAX_LINKS.
+// Links may be on their own lines, between spaces or commas, in <angle brackets>, Markdown or a list.
+function extractUrls(text) {
+  const s = typeof text === "string" ? text : "";
+  const starts = [];
+  for (const m of s.matchAll(URL_START)) {
+    if (!m.index || !INSIDE_URL.test(s[m.index - 1])) starts.push(m.index);
+  }
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i < starts.length && out.length < MAX_LINKS; i++) {
+    let raw = s.slice(starts[i], i + 1 < starts.length ? starts[i + 1] : s.length);
+    const stop = raw.search(URL_STOP);
+    if (stop >= 0) raw = raw.slice(0, stop);
+    let u;
+    try {
+      u = new URL(trimUrl(raw));
+    } catch {
+      continue;
+    }
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || !u.hostname) continue;
+    u.hash = "";
+    if (seen.has(u.href)) continue;
+    seen.add(u.href);
+    out.push(u.href);
+  }
+  return out;
+}
+
+const bareHost = (h) => (h.startsWith("www.") ? h.slice(4) : h);
+
+// What the paste picker shows for one link: a YouTube video, or any other link, taken as a file.
+// A link without a file name or extension stays in, since the user pasted it on purpose.
+function pasteEntry(url, id) {
+  const u = new URL(url);
+  const host = bareHost(u.hostname);
+  const videoId = singleVideoId(url);
+  if (videoId) {
+    return {
+      id, kind: "video", url: `https://www.youtube.com/watch?v=${videoId}`, name: `youtube.com/watch?v=${videoId}`, host,
+      ext: "yt", videoId, thumbnail: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
+    };
+  }
+  const seg = u.pathname.slice(u.pathname.lastIndexOf("/") + 1);
+  let name = seg;
+  try {
+    name = decodeURIComponent(seg);
+  } catch {}
+  const ext = path.extname(name).slice(1).toLowerCase();
+  return {
+    id, kind: "file", url: u.href, name: name || host + (u.pathname === "/" ? "" : u.pathname) + u.search, host,
+    ext: ext.length <= 8 && /^[a-z0-9]+$/.test(ext) && /[a-z]/.test(ext) ? ext : "", videoId: "", thumbnail: "",
+  };
+}
+
+// Pasted text, or a list of links, as the entries the paste picker shows. A video pasted twice in
+// different forms, like youtu.be/<id> and watch?v=<id>, shows once.
+function parsePaste(input) {
+  const text = Array.isArray(input) ? input.filter((x) => typeof x === "string").join("\n") : input;
+  const seen = new Set();
+  const entries = [];
+  for (const url of extractUrls(text)) {
+    const e = pasteEntry(url, String(entries.length));
+    const key = e.kind === "video" ? `v:${e.videoId}` : e.url;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    entries.push(e);
+  }
+  return { entries, hasVideos: entries.some((e) => e.kind === "video"), hasFiles: entries.some((e) => e.kind === "file") };
+}
+
 // Runs fn over items with at most `limit` running at once, and keeps each result or error in order.
 async function eachLimited(items, limit, fn) {
   const out = new Array(items.length);
@@ -117,4 +210,4 @@ async function eachLimited(items, limit, fn) {
   return out;
 }
 
-module.exports = { classify, parseGrab, eachLimited, MAX_LINKS };
+module.exports = { classify, parseGrab, extractUrls, parsePaste, eachLimited, MAX_LINKS };

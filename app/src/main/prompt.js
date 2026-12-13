@@ -142,13 +142,14 @@ class Prompts {
   // draft is the checked link when the caller already has it.
   async openFile(spec, draft) {
     draft ??= await this.manager.draftFile(spec);
+    const url = draft.url || spec.url;
     const zip = await readZip(draft, spec.mime);
     return this.open({
-      kind: "file", url: spec.url, draft, zip, site: siteOf(spec.url),
+      kind: "file", url, draft, zip, site: siteOf(url),
       view: {
-        kind: "file", title: draft.filename, site: siteOf(spec.url), size: draft.expected || 0, ext: draft.ext || "",
+        kind: "file", title: draft.filename, site: siteOf(url), size: draft.expected || 0, ext: draft.ext || "",
         optionId: "file", targets: { file: this.manager.target(draft) }, zip: zip && zipView(zip),
-        dupes: this.dupes({ url: spec.url, filename: draft.filename, size: draft.expected }),
+        dupes: this.dupes({ url, filename: draft.filename, size: draft.expected }),
       },
     });
   }

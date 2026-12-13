@@ -195,57 +195,177 @@ async function grab(tabId) {
 
 // ------------------------------------------------------- Chrome downloads
 
-const SMALL = 1024 * 1024; // files under 1 MB stay in Chrome; they finish before Downy could help
+// The "Catch Chrome downloads" setting, read once and then kept in step with the popup,
+// so a worker that is already awake checks it without waiting on storage.
+let catchSetting = null;
 
 async function catching() {
-  const { catchDownloads = true } = await chrome.storage.local.get("catchDownloads");
-  return catchDownloads;
+  if (catchSetting === null) {
+    const { catchDownloads = true } = await chrome.storage.local.get("catchDownloads");
+    if (catchSetting === null) catchSetting = catchDownloads;
+  }
+  return catchSetting;
 }
 
-async function cookieHeader(url) {
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.catchDownloads) catchSetting = changes.catchDownloads.newValue ?? true;
+});
+
+const baseName = (p) => String(p || "").split(/[\\/]/).pop();
+
+// Strips base64 payloads from data: URLs and caps length so /api/import stays well under the 1 MB body limit.
+function safeUrl(url, mime) {
+  const s = String(url || "");
+  if (/^data:/i.test(s)) {
+    const head = s.slice(5).split(/[;,]/)[0].trim();
+    return `data:${head || String(mime || "").trim()}`.slice(0, 200);
+  }
+  return s.slice(0, 2048);
+}
+
+// An incognito download needs the cookies of the incognito store. Chrome lists that store
+// only when the extension may run in incognito. Without it the answer is null, so no
+// cookies go out rather than the wrong ones.
+async function incognitoStore(item) {
+  if (!item.incognito) return undefined;
   try {
-    const list = await chrome.cookies.getAll({ url });
+    const stores = await chrome.cookies.getAllCookieStores();
+    return stores.find((s) => s.id !== "0")?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function cookieHeader(url, storeId) {
+  if (storeId === null) return "";
+  try {
+    const list = await chrome.cookies.getAll(storeId ? { url, storeId } : { url });
     return list.map((c) => `${c.name}=${c.value}`).join("; ");
   } catch {
     return "";
   }
 }
 
-// Returns true when Downy took the download. Chrome keeps it otherwise, for
-// example when Downy is closed or the link only works inside the browser.
+// Downloads Chrome finishes by itself and then hands to Downy, keyed by download id.
+// Session storage outlives a sleeping service worker; the Map is for Chrome versions without it.
+const watchedMemory = new Map();
+const watchKey = (id) => `watch:${id}`;
+
+async function watch(id, meta) {
+  if (chrome.storage.session) {
+    try {
+      await chrome.storage.session.set({ [watchKey(id)]: meta });
+      return;
+    } catch {}
+  }
+  watchedMemory.set(id, meta);
+}
+
+// Removes the download from the watched list and returns what was saved for it, or null.
+async function unwatch(id) {
+  let meta = watchedMemory.get(id) || null;
+  watchedMemory.delete(id);
+  if (chrome.storage.session) {
+    try {
+      const key = watchKey(id);
+      const got = (await chrome.storage.session.get(key))[key];
+      if (got) {
+        meta = got;
+        await chrome.storage.session.remove(key);
+      }
+    } catch {}
+  }
+  return meta;
+}
+
+// Returns true when Downy took the download. Chrome keeps it otherwise. When Downy runs
+// but cannot fetch the link itself (a POST form, a single-use link, a bot check, blob: and
+// data: links), Chrome finishes the file and handOver() moves it into Downy.
 async function takeOver(item) {
-  const url = item.finalUrl || item.url;
-  if (!/^https?:/i.test(url)) return false; // blob:, data: and file: links stay in Chrome
+  const url = item.finalUrl || item.url || "";
   if (item.byExtensionId === chrome.runtime.id) return false;
-  if (item.totalBytes > 0 && item.totalBytes < SMALL) return false;
+  if (/^(file|chrome|chrome-extension):/i.test(url)) return false;
   if (!(await catching())) return false;
-  try {
-    await call("/api/status");
-  } catch {
+  const meta = {
+    url: safeUrl(url, item.mime),
+    filename: baseName(item.filename),
+    mime: item.mime || "",
+    ...(item.incognito ? { incognito: true } : {}),
+  };
+
+  if (/^(blob|data):/i.test(url)) {
+    try {
+      await call("/api/status");
+    } catch {
+      return false;
+    }
+    await watch(item.id, meta);
     return false;
   }
+  if (!/^https?:/i.test(url)) return false;
+
+  // Paused first, so Chrome doesn't finish the file while Downy checks the link.
   await chrome.downloads.pause(item.id).catch(() => {});
-  const [[now], cookies] = await Promise.all([
-    chrome.downloads.search({ id: item.id }),
-    cookieHeader(url),
-  ]);
-  if (!now || now.state === "complete") return false;
+  let taken = false;
+  let alreadyDone = false;
   try {
-    await call("/api/file", {
+    const storeId = await incognitoStore(item);
+    const redirected = item.finalUrl && item.url && item.finalUrl !== item.url;
+    const [[now], cookies, fallbackCookies] = await Promise.all([
+      chrome.downloads.search({ id: item.id }),
+      cookieHeader(url, storeId),
+      redirected ? cookieHeader(item.url, storeId) : "",
+    ]);
+    if (!now || now.state === "complete") {
+      alreadyDone = true;
+      return false;
+    }
+    const body = {
       url,
-      filename: (item.filename || "").split(/[\\/]/).pop(),
+      filename: meta.filename,
       referrer: item.referrer || "",
-      mime: item.mime || "",
+      mime: meta.mime,
       cookies,
       userAgent: navigator.userAgent,
+      acceptLanguage: navigator.languages?.join(",") || navigator.language || "",
+    };
+    if (redirected) Object.assign(body, { fallbackUrl: item.url, fallbackCookies });
+    if (item.incognito) body.incognito = true;
+    try {
+      await call("/api/file", body);
+    } catch (err) {
+      if (!err.offline) await watch(item.id, meta);
+      return false;
+    }
+    taken = true;
+    await chrome.downloads.cancel(item.id).catch(() => {});
+    await chrome.downloads.erase({ id: item.id }).catch(() => {});
+    return true;
+  } finally {
+    if (!taken && !alreadyDone) await chrome.downloads.resume(item.id).catch(() => {});
+  }
+}
+
+// Moves a watched download that Chrome finished into Downy, then clears it from Chrome's list.
+// If Downy refuses, the file stays where Chrome saved it.
+async function handOver(id) {
+  const meta = await unwatch(id);
+  if (!meta) return;
+  const [item] = await chrome.downloads.search({ id });
+  if (!item || !item.filename) return;
+  const mime = item.mime || meta.mime || "";
+  try {
+    await call("/api/import", {
+      filepath: item.filename,
+      url: safeUrl(item.finalUrl || item.url || meta.url, mime),
+      filename: baseName(item.filename) || meta.filename,
+      mime,
+      ...(item.incognito || meta.incognito ? { incognito: true } : {}),
     });
   } catch {
-    await chrome.downloads.resume(item.id).catch(() => {});
-    return false;
+    return;
   }
-  await chrome.downloads.cancel(item.id).catch(() => {});
-  await chrome.downloads.erase({ id: item.id }).catch(() => {});
-  return true;
+  await chrome.downloads.erase({ id }).catch(() => {});
 }
 
 // This event comes with Chrome's file name for the download (including names set
@@ -258,6 +378,12 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
     () => suggest(),
   );
   return true;
+});
+
+chrome.downloads.onChanged.addListener((delta) => {
+  const state = delta.state?.current;
+  if (state === "interrupted") track(unwatch(delta.id)).catch(() => {});
+  else if (state === "complete") track(handOver(delta.id)).catch(() => {});
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
