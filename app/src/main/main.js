@@ -424,8 +424,8 @@ if (!app.requestSingleInstanceLock()) {
     tools.resetCache();
     return tools.status();
   });
-  handle("extension:open-chrome", () => {
-    clipboard.writeText("chrome://extensions");
+  handle("extension:open-chrome", async () => {
+    await clipboard.writeText("chrome://extensions");
     return openChrome();
   });
   handle("extension:copy-path", () => clipboard.writeText(extension.dir));

@@ -439,3 +439,25 @@ test("realPower records fake sleep and shutdown when DOWNY_FAKE_POWER is set", (
   assert.match(lines[1], /^shutdown \d{4}-\d{2}-\d{2}T/);
   assert.equal(quitCalls, 0);
 });
+
+test("realPower keepAwake never requires electron in plain Node", (t) => {
+  // From Electron 42, requiring the package in plain Node downloads the runtime.
+  const Module = require("module");
+  const load = Module._load;
+  const asked = [];
+  Module._load = function (request, ...rest) {
+    if (request === "electron") {
+      asked.push(request);
+      throw new Error("electron was required in plain Node");
+    }
+    return load.call(this, request, ...rest);
+  };
+  t.after(() => {
+    Module._load = load;
+  });
+
+  const power = realPower();
+  power.keepAwake(true);
+  power.keepAwake(false);
+  assert.deepEqual(asked, []);
+});
