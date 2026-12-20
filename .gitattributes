@@ -1,0 +1,2 @@
+app/bin/downy text eol=lf
+app/bin/downy.cmd text eol=crlf
