@@ -6,6 +6,7 @@ const EXIT = Object.freeze({
   BAD_URL: 4,
   DOWNLOAD_FAILED: 5,
   NOT_FOUND: 6,
+  TIMEOUT: 7,
 });
 
 class CliError extends Error {

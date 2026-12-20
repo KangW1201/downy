@@ -289,7 +289,7 @@ class Manager extends EventEmitter {
     this.reservedPaths = new Set();
     // Caps all downloads together. A download with a limit of its own also has a Limiter of its own, in its runtime.
     this.limit = new Limiter(this.globalRate());
-    settings.on?.("change", () => this.limitsChanged());
+    settings.on?.("change", () => { this._pubCache.clear(); this.limitsChanged(); });
     this.load();
     this.sweepParts();
     this.ticker = setInterval(() => this.tick(), 500);

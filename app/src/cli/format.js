@@ -163,15 +163,19 @@ Global options:
 JSON output behavior:
   --json forces JSON. When stdout is not a TTY (piped/captured by an agent),
   stdout automatically emits a single JSON value. Pass --no-json to force plain
-  text. Errors are always written to stderr (as JSON when in JSON mode) and
-  nothing is written to stdout on failure. Never prompts or reads stdin.
+  text. --help always prints plain text (even with --json). Errors are always
+  written to stderr (as JSON when in JSON mode) and nothing is written to
+  stdout on failure. Never prompts or reads stdin.
 
 Rate format (--limit on add):
-  0                  Unlimited (removes per-download speed cap)
+  0                  No per-download limit (global speed limit still applies)
   <number>[unit]     Base-1024 bytes/sec. Accepted case-insensitive suffixes:
-                     b, k, kb, kib, m, mb, mib, g, gb, gib (optional /s or ps)
+                     b, k, kb, kib, m, mb, mib, g, gb, gib (optional /s;
+                     bit rates like 5Mbps are rejected)
                      Examples: 500K, 2M, 1.5MB/s, 2MiB/s, 1024B/s, 512000
   Valid range:       0 or 1024 B/s (1 KB/s) through 1099511627776 B/s (1 TB/s)
+
+Note: --timeout on add requires --wait.
 
 Exit codes:
   0  Success
@@ -179,12 +183,14 @@ Exit codes:
   2  Usage / invalid argument error
   3  App unreachable (Downy not running, failed to start, or auth error)
   4  Bad URL (must be http:// or https://)
-  5  Download failed (probe/network error, web page instead of file, error/cancelled, wait timeout)
+  5  Download failed (probe/network error, web page instead of file, error/cancelled)
   6  Not found (download ID does not exist)
+  7  Wait timed out (download is still running; call wait again)
 
 Environment variables:
   DOWNY_PORT             Override loopback API port
-  DOWNY_USER_DATA        Override Downy user data directory (discovery & auth)
+  DOWNY_USER_DATA        Override Downy user data directory (applies only when running
+                         Downy from source; installed builds ignore it)
   DOWNY_APP              Override Downy executable path for auto-start
   DOWNY_NO_AUTOSTART     Set to 1/true to disable auto-starting Downy
   DOWNY_START_TIMEOUT_MS Max milliseconds to wait for Downy auto-start
@@ -206,16 +212,30 @@ const COMMAND_HELP = Object.freeze({
 
 Queue a new HTTP(S) download in Downy.
 
+For direct http:// and https:// file links only. Web pages (such as YouTube
+video pages) are rejected with exit code 5.
+
 Arguments:
-  <url>                 HTTP or HTTPS URL to download (required)
+  <url>                 Direct HTTP or HTTPS file URL to download (required)
 
 Options:
   -d, --dir <path>      Destination directory (resolved relative to cwd; no UNC paths)
   -n, --name <file>     Output filename (no / or \\ path separators)
   -c, --connections <N> Parallel connections per download (integer 1..32)
-  -l, --limit <rate>    Per-download speed cap (e.g. 500K, 2M, 1.5MB/s, 0 = unlimited)
+  -l, --limit <rate>    Per-download speed cap in bytes/sec (e.g. 500K, 2M, 1.5MB/s;
+                        0 = no per-download limit; global limit still applies)
   -w, --wait            Block until the download reaches a terminal state
-      --timeout <sec>   Timeout in seconds when waiting (positive number)
+      --timeout <sec>   Timeout in seconds when waiting (requires --wait; positive number)
+
+Without --timeout, --wait blocks indefinitely if the download is paused or
+scheduled. Agents should pass --timeout.
+
+PowerShell note:
+  URLs containing "&" are handled automatically by downy.ps1. When invoking
+  downy.cmd or under a Restricted execution policy, prevent cmd.exe from
+  splitting on "&":
+    downy --% add "https://example.com/file?a=1&b=2"
+    downy add '"https://example.com/file?a=1&b=2"'
 
 Output:
   Human (no --wait):    Download ID on a single line
@@ -228,12 +248,14 @@ Exit codes:
   2  Missing URL, extra arguments, or invalid option value
   3  App unreachable
   4  Invalid URL (not http:// or https://)
-  5  Download failed, was cancelled, or wait timed out
+  5  Download failed, web page instead of file, or was cancelled
+  7  Wait timed out (download is still running; call wait again)
 
 Examples:
   downy add https://example.com/file.zip
   downy add https://example.com/file.zip -d ./downloads -n out.zip -c 4 -l 2MB/s
-  downy add https://example.com/file.zip --wait --timeout 180 --json`,
+  downy add https://example.com/file.zip --wait --timeout 180 --json
+  downy --% add "https://example.com/file?a=1&b=2"`,
 
   list: `Usage:
   downy list [options]
@@ -348,7 +370,7 @@ Arguments:
   <id>  Download ID to cancel (required)
 
 Output:
-  Human:  "Cancelled <id>."
+  Human:  "Cancelled <id>." (or "Download <id> is <state>." if not cancelled)
   JSON:   Download object:
 ${DOWNLOAD_SCHEMA}
 
@@ -367,6 +389,9 @@ Examples:
 
 Block until a download reaches a terminal state (done, error, or cancelled).
 
+Without --timeout, wait blocks indefinitely if the download is paused or
+scheduled. Agents should pass --timeout.
+
 Arguments:
   <id>             Download ID to wait for (required)
 
@@ -382,8 +407,9 @@ Exit codes:
   0  Download completed (state "done")
   2  Missing/extra arguments or invalid --timeout
   3  App unreachable
-  5  Download failed, was cancelled, or wait timed out
+  5  Download failed or was cancelled
   6  Download ID not found
+  7  Wait timed out (download is still running; call wait again)
 
 Examples:
   downy wait abc123

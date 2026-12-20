@@ -70,77 +70,81 @@ async function run(argv = [], io = {}) {
       env,
     });
 
-    const opts = parsed.options;
+    try {
+      const opts = parsed.options;
 
-    if (parsed.command === "add") {
-      const payload = { url: opts.url };
-      if (opts.dir != null) payload.dir = opts.dir;
-      if (opts.name != null) payload.name = opts.name;
-      if (opts.connections != null) payload.connections = opts.connections;
-      if (opts.limit != null) payload.limit = opts.limit;
+      if (parsed.command === "add") {
+        const payload = { url: opts.url };
+        if (opts.dir != null) payload.dir = opts.dir;
+        if (opts.name != null) payload.name = opts.name;
+        if (opts.connections != null) payload.connections = opts.connections;
+        if (opts.limit != null) payload.limit = opts.limit;
 
-      const added = await client.add(payload);
-      const result = opts.wait
-        ? await client.wait(added.id, opts.timeoutMs != null ? { timeoutMs: opts.timeoutMs } : {})
-        : added;
+        const added = await client.add(payload);
+        const result = opts.wait
+          ? await client.wait(added.id, opts.timeoutMs != null ? { timeoutMs: opts.timeoutMs } : {})
+          : added;
 
-      if (jsonMode) stdout.write(`${JSON.stringify(result)}\n`);
-      else if (opts.wait) stdout.write(`${formatDownloadDetail(result)}\n`);
-      else stdout.write(`${result.id}\n`);
-      return EXIT.OK;
-    }
-
-    if (parsed.command === "list") {
-      const listOpts = !opts.status && opts.limit != null ? { limit: opts.limit } : {};
-      let rows = await client.list(listOpts);
-      if (opts.status) {
-        rows = rows.filter((d) => String(d.state || "").toLowerCase() === opts.status);
-        if (opts.limit != null) rows = rows.slice(0, opts.limit);
+        if (jsonMode) stdout.write(`${JSON.stringify(result)}\n`);
+        else if (opts.wait) stdout.write(`${formatDownloadDetail(result)}\n`);
+        else stdout.write(`${result.id}\n`);
+        return EXIT.OK;
       }
-      if (jsonMode) stdout.write(`${JSON.stringify(rows)}\n`);
-      else stdout.write(`${formatDownloadTable(rows)}\n`);
-      return EXIT.OK;
-    }
 
-    if (parsed.command === "status") {
-      const d = await client.get(opts.id);
-      if (jsonMode) stdout.write(`${JSON.stringify(d)}\n`);
-      else stdout.write(`${formatDownloadDetail(d)}\n`);
-      return EXIT.OK;
-    }
+      if (parsed.command === "list") {
+        const listOpts = !opts.status && opts.limit != null ? { limit: opts.limit } : {};
+        let rows = await client.list(listOpts);
+        if (opts.status) {
+          rows = rows.filter((d) => String(d.state || "").toLowerCase() === opts.status);
+          if (opts.limit != null) rows = rows.slice(0, opts.limit);
+        }
+        if (jsonMode) stdout.write(`${JSON.stringify(rows)}\n`);
+        else stdout.write(`${formatDownloadTable(rows)}\n`);
+        return EXIT.OK;
+      }
 
-    if (parsed.command === "pause") {
-      const res = await client.pause(opts.all ? { all: true } : { id: opts.id });
-      if (jsonMode) stdout.write(`${JSON.stringify(res)}\n`);
-      else if (opts.all) stdout.write(`Paused all downloads (${res.count ?? 0}).\n`);
-      else stdout.write(`Paused ${res.id} (${res.state}).\n`);
-      return EXIT.OK;
-    }
+      if (parsed.command === "status") {
+        const d = await client.get(opts.id);
+        if (jsonMode) stdout.write(`${JSON.stringify(d)}\n`);
+        else stdout.write(`${formatDownloadDetail(d)}\n`);
+        return EXIT.OK;
+      }
 
-    if (parsed.command === "resume") {
-      const res = await client.resume(opts.all ? { all: true } : { id: opts.id });
-      if (jsonMode) stdout.write(`${JSON.stringify(res)}\n`);
-      else if (opts.all) stdout.write(`Resumed all paused downloads (${res.count ?? 0}).\n`);
-      else stdout.write(`Resumed ${res.id} (${res.state}).\n`);
-      return EXIT.OK;
-    }
+      if (parsed.command === "pause") {
+        const res = await client.pause(opts.all ? { all: true } : { id: opts.id });
+        if (jsonMode) stdout.write(`${JSON.stringify(res)}\n`);
+        else if (opts.all) stdout.write(`Paused all downloads (${res.count ?? 0}).\n`);
+        else stdout.write(`Paused ${res.id} (${res.state}).\n`);
+        return EXIT.OK;
+      }
 
-    if (parsed.command === "cancel") {
-      const d = await client.cancel(opts.id);
-      if (jsonMode) stdout.write(`${JSON.stringify(d)}\n`);
-      else stdout.write(`Cancelled ${d.id}.\n`);
-      return EXIT.OK;
-    }
+      if (parsed.command === "resume") {
+        const res = await client.resume(opts.all ? { all: true } : { id: opts.id });
+        if (jsonMode) stdout.write(`${JSON.stringify(res)}\n`);
+        else if (opts.all) stdout.write(`Resumed all paused downloads (${res.count ?? 0}).\n`);
+        else stdout.write(`Resumed ${res.id} (${res.state}).\n`);
+        return EXIT.OK;
+      }
 
-    if (parsed.command === "wait") {
-      const waitOpts = opts.timeoutMs != null ? { timeoutMs: opts.timeoutMs } : {};
-      const d = await client.wait(opts.id, waitOpts);
-      if (jsonMode) stdout.write(`${JSON.stringify(d)}\n`);
-      else stdout.write(`${formatDownloadDetail(d)}\n`);
-      return EXIT.OK;
-    }
+      if (parsed.command === "cancel") {
+        const d = await client.cancel(opts.id);
+        if (jsonMode) stdout.write(`${JSON.stringify(d)}\n`);
+        else stdout.write(d.state === "cancelled" ? `Cancelled ${d.id}.\n` : `Download ${d.id} is ${d.state}.\n`);
+        return EXIT.OK;
+      }
 
-    throw new CliError(`Unknown command: ${parsed.command}`, { code: "USAGE", exitCode: EXIT.USAGE });
+      if (parsed.command === "wait") {
+        const waitOpts = opts.timeoutMs != null ? { timeoutMs: opts.timeoutMs } : {};
+        const d = await client.wait(opts.id, waitOpts);
+        if (jsonMode) stdout.write(`${JSON.stringify(d)}\n`);
+        else stdout.write(`${formatDownloadDetail(d)}\n`);
+        return EXIT.OK;
+      }
+
+      throw new CliError(`Unknown command: ${parsed.command}`, { code: "USAGE", exitCode: EXIT.USAGE });
+    } finally {
+      client.close?.();
+    }
   } catch (err) {
     stderr.write(`${formatError(err, { json: jsonMode })}\n`);
     return err instanceof CliError ? err.exitCode : EXIT.GENERAL;

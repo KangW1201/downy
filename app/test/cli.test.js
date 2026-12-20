@@ -11,12 +11,13 @@ const { spawn } = require("child_process");
 const { Manager } = require("../src/main/manager");
 const { Settings } = require("../src/main/settings");
 const { EXIT } = require("../src/cli/errors");
-const { createClient } = require("../src/cli/client");
+const { createClient, resolvePort } = require("../src/cli/client");
 const { parseArgs, parseRate } = require("../src/cli/parse");
 
 const APP_DIR = path.resolve(__dirname, "..");
 const CLI_PATH = path.join(APP_DIR, "src", "cli", "downy.js");
 const CMD_SHIM_PATH = path.join(APP_DIR, "bin", "downy.cmd");
+const PS1_SHIM_PATH = path.join(APP_DIR, "bin", "downy.ps1");
 const PKG_VERSION = require("../package.json").version;
 
 let serverMod;
@@ -109,10 +110,12 @@ async function startFixtureServer() {
   const slowHash = sha256(slowBuf);
 
   const requests = [];
+  const fullUrls = [];
   const rangesByPath = new Map();
 
   function recordRequest(p, req) {
-    requests.push({ method: req.method, path: p, range: req.headers.range || null });
+    requests.push({ method: req.method, path: p, url: req.url, range: req.headers.range || null });
+    fullUrls.push(req.url);
     if (req.headers.range) {
       if (!rangesByPath.has(p)) rangesByPath.set(p, []);
       rangesByPath.get(p).push(req.headers.range);
@@ -239,6 +242,7 @@ async function startFixtureServer() {
     fastHash,
     slowHash,
     requests,
+    fullUrls,
     rangesFor: (p) => rangesByPath.get(p) || [],
     close: () => new Promise((resolve) => {
       server.closeAllConnections();
@@ -568,7 +572,7 @@ test("distinct exit codes cover usage, unreachable, bad URL, download failed, an
     assertErrorJson(res, EXIT.BAD_URL, "BAD_URL");
   }
 
-  // Exit 5: 404, HTML webpage, and wait timeout on a paused download
+  // Exit 5: 404 and HTML webpage; Exit 7: wait timeout on a paused download
   assertErrorJson(await runCli(["add", `${fixtures.base}/missing`, "--json"]), EXIT.DOWNLOAD_FAILED, "DOWNLOAD_FAILED");
   assertErrorJson(await runCli(["add", `${fixtures.base}/webpage`, "--json"]), EXIT.DOWNLOAD_FAILED, "DOWNLOAD_FAILED");
 
@@ -576,7 +580,7 @@ test("distinct exit codes cover usage, unreachable, bad URL, download failed, an
   assert.equal(addSlow.code, EXIT.OK, addSlow.stderr);
   const slowId = parseSingleJson(addSlow.stdout).id;
   assert.equal((await runCli(["pause", slowId, "--json"])).code, EXIT.OK);
-  assertErrorJson(await runCli(["wait", slowId, "--timeout", "0.1", "--json"]), EXIT.DOWNLOAD_FAILED, "DOWNLOAD_FAILED");
+  assertErrorJson(await runCli(["wait", slowId, "--timeout", "0.1", "--json"]), EXIT.TIMEOUT, "WAIT_TIMEOUT");
 
   // Exit 6: not found across all id-taking commands
   for (const cmd of ["status", "pause", "resume", "cancel", "wait"]) {
@@ -596,7 +600,7 @@ test("help and version flags output expected documentation and package version",
   }
   assert.match(rootHelp.stdout, /--json/);
   assert.match(rootHelp.stdout, /Rate format/i);
-  for (const code of ["0", "1", "2", "3", "4", "5", "6"]) {
+  for (const code of ["0", "1", "2", "3", "4", "5", "6", "7"]) {
     assert.match(rootHelp.stdout, new RegExp(`^\\s*${code}\\s+`, "m"), `Root help missing exit code ${code}`);
   }
 
@@ -611,6 +615,111 @@ test("help and version flags output expected documentation and package version",
   assert.equal(verRes.code, EXIT.OK, verRes.stderr);
   assert.equal(verRes.stderr, "");
   assert.deepEqual(parseSingleJson(verRes.stdout), { version: PKG_VERSION });
+});
+
+test("wait timeout exits 7 while active download keeps running to completion", async (t) => {
+  const { fixtures, runCli } = await startHarness(t);
+
+  const addRes = await runCli([
+    "add",
+    `${fixtures.base}/slow.bin`,
+    "--name",
+    "slow-active-timeout.bin",
+    "--limit",
+    "128K",
+    "--json",
+  ]);
+  assert.equal(addRes.code, EXIT.OK, addRes.stderr);
+  const added = parseSingleJson(addRes.stdout);
+
+  let current = added;
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const stRes = await runCli(["status", added.id, "--json"]);
+    assert.equal(stRes.code, EXIT.OK, stRes.stderr);
+    current = parseSingleJson(stRes.stdout);
+    if (current.state === "downloading" && current.bytesDone > 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(current.state, "downloading", `Expected downloading state, got ${current.state}`);
+
+  const timedOutRes = await runCli(["wait", added.id, "--timeout", "0.1", "--json"]);
+  const errPayload = assertErrorJson(timedOutRes, EXIT.TIMEOUT, "WAIT_TIMEOUT");
+  assert.equal(errPayload.download.id, added.id);
+
+  const finalWaitRes = await runCli(["wait", added.id, "--timeout", "30", "--json"]);
+  assert.equal(finalWaitRes.code, EXIT.OK, finalWaitRes.stderr);
+  const done = parseSingleJson(finalWaitRes.stdout);
+  assert.equal(done.state, "done");
+  assert.equal(sha256(fs.readFileSync(done.path)), fixtures.slowHash);
+});
+
+test("status reflects updated targetPath when downloadDir changes while paused", async (t) => {
+  const { root, settings, fixtures, runCli } = await startHarness(t);
+  const otherDir = path.join(root, "other-downloads");
+  fs.mkdirSync(otherDir, { recursive: true });
+
+  const addRes = await runCli([
+    "add",
+    `${fixtures.base}/slow.bin`,
+    "--name",
+    "moved-dir.bin",
+    "--json",
+  ]);
+  assert.equal(addRes.code, EXIT.OK, addRes.stderr);
+  const added = parseSingleJson(addRes.stdout);
+  assert.equal((await runCli(["pause", added.id, "--json"])).code, EXIT.OK);
+
+  settings.set({ downloadDir: otherDir });
+
+  const statusRes = await runCli(["status", added.id, "--json"]);
+  assert.equal(statusRes.code, EXIT.OK, statusRes.stderr);
+  const status = parseSingleJson(statusRes.stdout);
+  assert.notEqual(path.resolve(status.targetPath), path.resolve(added.targetPath));
+  const rel = path.relative(path.resolve(otherDir), path.resolve(status.targetPath));
+  assert.ok(rel && !rel.startsWith("..") && !path.isAbsolute(rel), `Expected ${status.targetPath} to be inside ${otherDir}`);
+  assert.equal(path.basename(status.targetPath), "moved-dir.bin");
+});
+
+test("createClient treats plain HTTP 404 without NOT_FOUND code as older Downy", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "downy-cli-old-api-"));
+  const userDataDir = path.join(root, "userData");
+  fs.mkdirSync(userDataDir, { recursive: true });
+  const token = crypto.randomBytes(16).toString("hex");
+  fs.writeFileSync(path.join(userDataDir, "api-token"), token, "utf8");
+  const port = await freePort();
+
+  const mockServer = http.createServer((req, res) => {
+    if (req.url === "/api/status") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, version: 1, app: true }));
+      return;
+    }
+    res.writeHead(404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({}));
+  });
+  await new Promise((resolve) => mockServer.listen(port, "127.0.0.1", resolve));
+
+  const client = createClient({
+    port,
+    userDataDir,
+    noStart: true,
+    env: { ...process.env, DOWNY_NO_AUTOSTART: "1" },
+  });
+
+  t.after(async () => {
+    client.close();
+    await new Promise((resolve) => {
+      mockServer.closeAllConnections();
+      mockServer.close(resolve);
+    });
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  await assert.rejects(
+    () => client.add({ url: "https://example.com/a.bin" }),
+    (err) => err.exitCode === EXIT.GENERAL && /older than this CLI/i.test(err.message),
+  );
 });
 
 test("createClient auto-starts Downy in tray, strips ELECTRON_RUN_AS_NODE, and reads fresh api-token", async (t) => {
@@ -686,9 +795,17 @@ test("parseRate and parseArgs validate rates, options, and commands", () => {
   assert.equal(parseRate("2MiB/s"), 2 * 1024 * 1024);
   assert.equal(parseRate("1G"), 1024 ** 3);
 
-  for (const invalid of ["-1", "500", "abc", "2TB"]) {
+  for (const invalid of ["-1", "500", "abc", "2TB", "5Mbps", "100kbps"]) {
     assert.throws(() => parseRate(invalid), (err) => err.exitCode === EXIT.USAGE, `Expected ${invalid} to fail`);
   }
+
+  assert.equal(resolvePort(undefined, { DOWNY_PORT: "" }), 9614);
+  assert.equal(resolvePort(undefined, { DOWNY_PORT: "   " }), 9614);
+
+  assert.throws(
+    () => parseArgs(["add", "https://example.com/a.bin", "--timeout", "10"]),
+    (err) => err.exitCode === EXIT.USAGE,
+  );
 
   const fakeCwd = path.resolve(APP_DIR);
   const parsedAdd = parseArgs(
@@ -727,5 +844,63 @@ if (process.platform === "win32") {
     assert.equal(res.code, EXIT.OK, res.stderr);
     assert.equal(res.stderr, "");
     assert.deepEqual(parseSingleJson(res.stdout), { version: PKG_VERSION });
+  });
+
+  test("Windows shims preserve URLs containing & via downy.ps1 and downy.cmd --%", async (t) => {
+    const { userDataDir, fixtures } = await startHarness(t);
+    const childEnv = {
+      ...process.env,
+      DOWNY_PORT: String(apiPort),
+      DOWNY_USER_DATA: userDataDir,
+      DOWNY_NO_AUTOSTART: "1",
+    };
+    const ampUrl = `${fixtures.base}/fast.bin?a=1&b=2`;
+
+    const beforePs1 = fixtures.fullUrls.length;
+    const ps1Res = await runProcess(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        PS1_SHIM_PATH,
+        "add",
+        ampUrl,
+        "--name",
+        "amp-ps1.bin",
+        "--wait",
+        "--json",
+      ],
+      { env: childEnv, cwd: APP_DIR },
+    );
+    assert.equal(ps1Res.code, EXIT.OK, ps1Res.stderr);
+    const ps1Json = parseSingleJson(ps1Res.stdout, "downy.ps1 stdout");
+    assert.equal(ps1Json.state, "done");
+    assert.equal(sha256(fs.readFileSync(ps1Json.path)), fixtures.fastHash);
+    assert.ok(
+      fixtures.fullUrls.slice(beforePs1).includes("/fast.bin?a=1&b=2"),
+      `Expected fixture server to receive /fast.bin?a=1&b=2 for downy.ps1, got: ${fixtures.fullUrls.slice(beforePs1).join(", ")}`,
+    );
+
+    const beforeCmd = fixtures.fullUrls.length;
+    const escapedCmdPath = CMD_SHIM_PATH.replace(/'/g, "''");
+    const cmdRes = await runProcess(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-Command",
+        `& '${escapedCmdPath}' --% add "${ampUrl}" --name amp-cmd.bin --wait --json`,
+      ],
+      { env: childEnv, cwd: APP_DIR },
+    );
+    assert.equal(cmdRes.code, EXIT.OK, cmdRes.stderr);
+    const cmdJson = parseSingleJson(cmdRes.stdout, "downy.cmd stdout");
+    assert.equal(cmdJson.state, "done");
+    assert.equal(sha256(fs.readFileSync(cmdJson.path)), fixtures.fastHash);
+    assert.ok(
+      fixtures.fullUrls.slice(beforeCmd).includes("/fast.bin?a=1&b=2"),
+      `Expected fixture server to receive /fast.bin?a=1&b=2 for downy.cmd --%, got: ${fixtures.fullUrls.slice(beforeCmd).join(", ")}`,
+    );
   });
 }

@@ -35,7 +35,7 @@ const RATE_MULTIPLIERS = Object.freeze({
   gib: 1024 ** 3,
 });
 
-const RATE_RE = /^(\d+(?:\.\d+)?)\s*(b|k|kb|kib|m|mb|mib|g|gb|gib)?(?:\/s|ps)?$/i;
+const RATE_RE = /^(\d+(?:\.\d+)?)\s*(b|k|kb|kib|m|mb|mib|g|gb|gib)?(?:\/s)?$/i;
 const INT_RE = /^\d+$/;
 const POS_NUM_RE = /^(?:\d+\.?\d*|\.\d+)$/;
 
@@ -54,7 +54,7 @@ function parseRate(raw) {
   const match = RATE_RE.exec(text);
   if (!match) {
     throw invalidOption(
-      `Invalid rate "${raw}". Expected 0 (unlimited) or a positive number with optional binary unit (B, K, KB, KiB, M, MB, MiB, G, GB, GiB, optional /s or ps) between 1024 B/s and 1 TB/s.`
+      `Invalid rate "${raw}". Expected 0 (no per-download limit) or a positive number with optional binary unit (B, K, KB, KiB, M, MB, MiB, G, GB, GiB, optional /s) between 1024 B/s and 1 TB/s.`
     );
   }
 
@@ -65,7 +65,7 @@ function parseRate(raw) {
 
   if (!Number.isFinite(bytes) || bytes < MIN_RATE || bytes > MAX_RATE) {
     throw invalidOption(
-      `Invalid rate "${raw}". Must be 0 (unlimited) or between ${MIN_RATE} B/s (1 KB/s) and ${MAX_RATE} B/s (1 TB/s) inclusive.`
+      `Invalid rate "${raw}". Must be 0 (no per-download limit) or between ${MIN_RATE} B/s (1 KB/s) and ${MAX_RATE} B/s (1 TB/s) inclusive.`
     );
   }
 
@@ -391,6 +391,9 @@ function parseArgs(argv = [], { cwd = process.cwd() } = {}) {
     }
     if (positionals.length > 1) {
       throw usageError(`Unexpected argument: ${positionals[1]}`);
+    }
+    if (rawOptions.timeoutMs != null && !rawOptions.wait) {
+      throw usageError("--timeout on add requires --wait.");
     }
     const url = validateUrl(positionals[0]);
     return {

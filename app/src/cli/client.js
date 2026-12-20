@@ -19,7 +19,10 @@ function resolveUserDataDir(env = process.env) {
 }
 
 function resolvePort(overridePort, env = process.env) {
-  const raw = overridePort ?? env.DOWNY_PORT ?? DEFAULT_PORT;
+  const envPort = env.DOWNY_PORT !== undefined && String(env.DOWNY_PORT).trim() !== ""
+    ? env.DOWNY_PORT
+    : undefined;
+  const raw = overridePort ?? envPort ?? DEFAULT_PORT;
   const text = String(raw).trim();
   if (!/^\d+$/.test(text)) {
     throw new CliError(`Invalid port: ${raw}`, { code: "INVALID_OPTION", exitCode: EXIT.USAGE });
@@ -141,7 +144,7 @@ function resolveTargetBody(target) {
 }
 
 function mapExitCode(status, apiCode) {
-  if (apiCode === "NOT_FOUND" || status === 404) return EXIT.NOT_FOUND;
+  if (apiCode === "NOT_FOUND") return EXIT.NOT_FOUND;
   if (apiCode === "BAD_URL") return EXIT.BAD_URL;
   if (apiCode === "INVALID_OPTION") return EXIT.USAGE;
   if (apiCode === "DOWNLOAD_FAILED") return EXIT.DOWNLOAD_FAILED;
@@ -165,6 +168,7 @@ function createClient({
   const resolvedStartTimeout = Number.isFinite(rawStartTimeout) && rawStartTimeout > 0 ? rawStartTimeout : 15000;
   const noAutostart = noStart || /^(1|true)$/i.test(String(env.DOWNY_NO_AUTOSTART || "").trim());
   const authErrors = new WeakSet();
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 4 });
   let cachedToken = "";
   let readyPromise = null;
 
@@ -193,7 +197,7 @@ function createClient({
           port: resolvedPort,
           method,
           path: urlPath,
-          agent: false,
+          agent,
           headers,
         },
         (res) => {
@@ -270,6 +274,12 @@ function createClient({
 
     if (res.status >= 400) {
       const apiCode = res.json && typeof res.json.code === "string" ? res.json.code : "";
+      if (res.status === 404 && apiCode !== "NOT_FOUND") {
+        throw new CliError("Downy is older than this CLI; restart or update Downy.", {
+          code: "API_ERROR",
+          exitCode: EXIT.GENERAL,
+        });
+      }
       const message = (res.json && res.json.error) || `Downy API error (${res.status})`;
       throw new CliError(message, {
         code: apiCode || "API_ERROR",
@@ -446,8 +456,8 @@ function createClient({
         const remaining = timeoutMs - (Date.now() - startedAt);
         if (remaining <= 0) {
           throw new CliError(`Timed out waiting for download: ${id}`, {
-            code: "DOWNLOAD_FAILED",
-            exitCode: EXIT.DOWNLOAD_FAILED,
+            code: "WAIT_TIMEOUT",
+            exitCode: EXIT.TIMEOUT,
             download: last,
           });
         }
@@ -456,6 +466,10 @@ function createClient({
         await sleep(waitPollMs);
       }
     }
+  }
+
+  function close() {
+    agent.destroy();
   }
 
   return {
@@ -470,6 +484,7 @@ function createClient({
     resume,
     cancel,
     wait,
+    close,
   };
 }
 
