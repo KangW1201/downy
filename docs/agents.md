@@ -37,7 +37,19 @@ if ($parts -notcontains $bin) {
 }
 ```
 
-In Git Bash, MSYS2, or WSL, `resources/bin/downy` is the matching POSIX shell wrapper.
+In Git Bash, MSYS2, or WSL, `resources/bin/downy` is the matching POSIX shell wrapper. Under WSL it prefers Windows `Downy.exe` (via `wslpath` and `WSLENV`) so it reads Windows `%APPDATA%\Downy\api-token` and talks to Windows Downy; Linux `node` on WSL cannot reach `%APPDATA%\Downy`.
+
+### URLs with `&` in PowerShell
+
+`resources\bin` ships `downy.ps1` alongside `downy.cmd`. When PowerShell's execution policy allows local scripts (for example `RemoteSigned`), `downy` resolves to `downy.ps1`, which passes URLs containing `&` cleanly without going through `cmd.exe`.
+
+If PowerShell's execution policy is `Restricted` (so `downy` runs `downy.cmd`), or when calling `downy.cmd` directly, protect `&` from `cmd.exe`:
+
+```powershell
+downy --% add "https://example.com/file.zip?a=1&b=2"
+# or:
+downy add '"https://example.com/file.zip?a=1&b=2"'
+```
 
 ### Running from source
 
@@ -120,6 +132,7 @@ case "$code" in
   0) jq -r '.path' out.json ;;
   4) echo "Bad URL" >&2; exit 4 ;;
   5) jq -r '.error' err.json >&2; exit 5 ;;
+  7) echo "Wait timed out; download is still running" >&2; exit 7 ;;
   *) echo "downy failed (exit $code)" >&2; exit "$code" ;;
 esac
 ```
@@ -132,6 +145,7 @@ switch ($LASTEXITCODE) {
   0 { ($out | ConvertFrom-Json).path }
   4 { Write-Error "Bad URL"; exit 4 }
   5 { Write-Error ((Get-Content err.json -Raw | ConvertFrom-Json).error); exit 5 }
+  7 { Write-Warning "Wait timed out; download is still running"; exit 7 }
   default { Write-Error "downy failed (exit $LASTEXITCODE)"; exit $LASTEXITCODE }
 }
 ```
@@ -148,13 +162,13 @@ downy cancel <id>
 downy wait <id> [--timeout <sec>]
 ```
 
-- `add <url>`: queue a direct `http://` or `https://` file download. With `--wait`, blocks until the download reaches `done`, `error`, or `cancelled` (or `--timeout` seconds elapse).
+- `add <url>`: queue a direct `http://` or `https://` file link. Web pages (including YouTube video pages) are rejected with exit code `5`. With `--wait`, blocks until the download reaches `done`, `error`, or `cancelled` (or `--timeout` seconds elapse). Without `--timeout`, waiting blocks indefinitely if a download is paused or scheduled — pass `--timeout` in automated agents.
 - `list`: list downloads. Filter by `--status <state>` or cap the count with `--limit N`.
 - `status <id>`: print the current state of one download.
 - `pause <id|--all>`: pause one download or every active download.
 - `resume <id|--all>`: resume one download or every paused download.
 - `cancel <id>`: cancel a download.
-- `wait <id>`: block until a download reaches `done`, `error`, or `cancelled` (or `--timeout` seconds elapse).
+- `wait <id>`: block until a download reaches `done`, `error`, or `cancelled` (or `--timeout` seconds elapse). Without `--timeout`, waiting blocks indefinitely if a download is paused or scheduled — pass `--timeout` in automated agents.
 
 Download states are: `queued`, `scheduled`, `downloading`, `merging`, `converting`, `paused`, `done`, `error`, `cancelled`.
 
@@ -171,8 +185,9 @@ Download states are: `queued`, `scheduled`, `downloading`, `merging`, `convertin
 
 ## Speed limit format (`--limit`)
 
-- `0` means unlimited.
-- Otherwise specify a rate between `1024 B/s` and `1 TB/s` (base 1024).
+- `0` removes only the per-download cap (the global speed limit in Settings still applies).
+- Otherwise specify a rate between `1024 B/s` and `1 TB/s` in base-1024 bytes/sec.
+- Supported suffixes (optional `/s`): `B`, `K`, `KB`, `KiB`, `M`, `MB`, `MiB`, `G`, `GB`, `GiB`. Bit-rate suffixes like `5Mbps` are rejected.
 - Examples: `500K`, `2M`, `1.5MB/s`, `1048576`.
 
 ## JSON output format
@@ -269,15 +284,16 @@ When a command fails in JSON mode, it writes a JSON object to stderr:
 | `2` | Usage or invalid option error |
 | `3` | App unreachable (Downy not running, could not start, or API token mismatch) |
 | `4` | Bad URL (must be `http://` or `https://`) |
-| `5` | Download failed (probe or network failure, HTML page instead of a file, `error` or `cancelled` state, or `wait` timeout) |
+| `5` | Download failed (probe or network failure, HTML page instead of a file, or `error` or `cancelled` state) |
 | `6` | Not found (download ID does not exist) |
+| `7` | Wait timed out — download is still running; call `wait` again to continue waiting (error code `WAIT_TIMEOUT`) |
 
 ## Environment variables
 
 | Variable | Description |
 | --- | --- |
 | `DOWNY_PORT` | Local API port (default `9614`). Overridden by `--port`. |
-| `DOWNY_USER_DATA` | Path to Downy's user data folder where `api-token` is stored (default `%APPDATA%\Downy`). |
+| `DOWNY_USER_DATA` | Path to Downy's user data folder where `api-token` is stored (default `%APPDATA%\Downy`). Ignored by installed builds (only applies when running Downy from source). |
 | `DOWNY_APP` | Explicit path to `Downy.exe` to launch when auto-starting. |
 | `DOWNY_NO_AUTOSTART` | Set to `1` to disable auto-starting Downy when it is not running. |
 | `DOWNY_START_TIMEOUT_MS` | Milliseconds to wait for an auto-started Downy instance to answer `/api/status` (default `15000`). |

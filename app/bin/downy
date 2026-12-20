@@ -12,23 +12,29 @@ else
   exit 1
 fi
 
-if command -v node >/dev/null 2>&1; then
+if [ -z "${WSL_DISTRO_NAME:-}" ] && command -v node >/dev/null 2>&1; then
   exec node "$CLI" "$@"
 fi
 
+APP_EXE=""
 if [ -f "$DIR/../../Downy.exe" ]; then
   APP_EXE="$DIR/../../Downy.exe"
 elif [ -f "$DIR/../node_modules/electron/dist/electron.exe" ]; then
   APP_EXE="$DIR/../node_modules/electron/dist/electron.exe"
-else
-  echo "downy: could not find Node.js or Downy executable" >&2
-  exit 1
 fi
 
-if command -v wslpath >/dev/null 2>&1; then
-  CLI=$(wslpath -w "$CLI")
-  WSLENV="${WSLENV:+$WSLENV:}ELECTRON_RUN_AS_NODE"
-  export WSLENV
+if [ -n "$APP_EXE" ]; then
+  if command -v wslpath >/dev/null 2>&1; then
+    CLI=$(wslpath -w "$CLI")
+    WSLENV="${WSLENV:+$WSLENV:}ELECTRON_RUN_AS_NODE"
+    export WSLENV
+  fi
+  ELECTRON_RUN_AS_NODE=1 exec "$APP_EXE" "$CLI" "$@"
 fi
 
-ELECTRON_RUN_AS_NODE=1 exec "$APP_EXE" "$CLI" "$@"
+if command -v node >/dev/null 2>&1; then
+  exec node "$CLI" "$@"
+fi
+
+echo "downy: could not find Node.js or Downy executable" >&2
+exit 1

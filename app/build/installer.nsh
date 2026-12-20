@@ -26,10 +26,31 @@
   ClearErrors
   ReadRegStr $0 HKCU "Environment" "Path"
   ${If} ${Errors}
-    StrCpy $0 ""
-  ${EndIf}
+    StrCpy $4 0
+    StrCpy $5 "0"
+    ${Do}
+      ClearErrors
+      EnumRegValue $2 HKCU "Environment" $4
+      ${If} ${Errors}
+        ${Break}
+      ${EndIf}
+      ${If} $2 == ""
+        ${Break}
+      ${EndIf}
+      ${If} $2 == "Path"
+        StrCpy $5 "1"
+        ${Break}
+      ${EndIf}
+      IntOp $4 $4 + 1
+    ${Loop}
 
-  ${If} $0 == ""
+    ${If} $5 == "1"
+      DetailPrint "User PATH could not be read safely (too long). See docs/agents.md to add $1 to PATH manually."
+    ${Else}
+      WriteRegExpandStr HKCU "Environment" "Path" "$1"
+      SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
+    ${EndIf}
+  ${ElseIf} $0 == ""
     WriteRegExpandStr HKCU "Environment" "Path" "$1"
     SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
   ${Else}
@@ -74,14 +95,24 @@
     ${Loop}
 
     ${If} $5 == "0"
+      StrLen $2 $0
+      StrLen $3 $1
+      IntOp $4 $2 + $3
       StrCpy $6 $0 1 -1
-      ${If} $6 == ";"
-        StrCpy $0 "$0$1"
-      ${Else}
-        StrCpy $0 "$0;$1"
+      ${If} $6 != ";"
+        IntOp $4 $4 + 1
       ${EndIf}
-      WriteRegExpandStr HKCU "Environment" "Path" "$0"
-      SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
+      ${If} $4 >= ${NSIS_MAX_STRLEN}
+        DetailPrint "User PATH is too long to append $1 safely. See docs/agents.md to add it manually."
+      ${Else}
+        ${If} $6 == ";"
+          StrCpy $0 "$0$1"
+        ${Else}
+          StrCpy $0 "$0;$1"
+        ${EndIf}
+        WriteRegExpandStr HKCU "Environment" "Path" "$0"
+        SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 
@@ -117,7 +148,29 @@
 
   ClearErrors
   ReadRegStr $0 HKCU "Environment" "Path"
-  ${IfNot} ${Errors}
+  ${If} ${Errors}
+    StrCpy $4 0
+    StrCpy $5 "0"
+    ${Do}
+      ClearErrors
+      EnumRegValue $2 HKCU "Environment" $4
+      ${If} ${Errors}
+        ${Break}
+      ${EndIf}
+      ${If} $2 == ""
+        ${Break}
+      ${EndIf}
+      ${If} $2 == "Path"
+        StrCpy $5 "1"
+        ${Break}
+      ${EndIf}
+      IntOp $4 $4 + 1
+    ${Loop}
+
+    ${If} $5 == "1"
+      DetailPrint "User PATH could not be read safely (too long). See docs/agents.md to remove $1 from PATH manually."
+    ${EndIf}
+  ${Else}
     StrCpy $3 $0
     StrCpy $5 "0"
     StrCpy $R1 ""
