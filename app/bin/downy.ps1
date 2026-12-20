@@ -12,7 +12,23 @@ $cli = [System.IO.Path]::GetFullPath($cli)
 
 $nodeCmd = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($nodeCmd) {
-  & $nodeCmd.Source $cli @args
+  if ($PSVersionTable.PSVersion.Major -lt 7 -or $PSNativeCommandArgumentPassing -eq 'Legacy') {
+    $nodeArgs = @($args | ForEach-Object {
+      $s = [string]$_
+      if ($s -eq "") {
+        '""'
+      } else {
+        $s = [regex]::Replace($s, '(\\*)"', '$1$1\"')
+        if ($s -match '\s') {
+          $s = [regex]::Replace($s, '(\\*)$', '$1$1')
+        }
+        $s
+      }
+    })
+  } else {
+    $nodeArgs = $args
+  }
+  & $nodeCmd.Source $cli @nodeArgs
   exit $LASTEXITCODE
 }
 

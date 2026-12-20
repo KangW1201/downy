@@ -205,6 +205,7 @@ function createClient({
           res.on("data", (chunk) => chunks.push(chunk));
           res.on("error", (err) => {
             err.unreachable = true;
+            err.reusedSocket = Boolean(req.reusedSocket);
             done(reject, err);
           });
           res.on("end", () => {
@@ -232,6 +233,7 @@ function createClient({
 
       req.on("error", (err) => {
         err.unreachable = true;
+        err.reusedSocket = Boolean(req.reusedSocket);
         done(reject, err);
       });
 
@@ -240,7 +242,7 @@ function createClient({
     });
   }
 
-  async function call(method, urlPath, body, { retryAuth = true, timeoutMs = requestTimeoutMs, forceTokenRead = false } = {}) {
+  async function call(method, urlPath, body, { retryAuth = true, retryReset = true, timeoutMs = requestTimeoutMs, forceTokenRead = false } = {}) {
     if (forceTokenRead || !cachedToken) {
       cachedToken = readToken(resolvedDataDir);
     }
@@ -249,6 +251,9 @@ function createClient({
     try {
       res = await httpRequest(method, urlPath, body, { token: cachedToken, timeoutMs });
     } catch (err) {
+      if (err && err.reusedSocket && err.code === "ECONNRESET" && retryReset) {
+        return call(method, urlPath, body, { retryAuth, retryReset: false, timeoutMs, forceTokenRead });
+      }
       if (err && err.unreachable) {
         throw new CliError(`Downy is not reachable on 127.0.0.1:${resolvedPort}.`, {
           code: "APP_UNREACHABLE",
@@ -260,7 +265,7 @@ function createClient({
 
     if (res.status === 401 && retryAuth) {
       cachedToken = readToken(resolvedDataDir);
-      return call(method, urlPath, body, { retryAuth: false, timeoutMs, forceTokenRead: false });
+      return call(method, urlPath, body, { retryAuth: false, retryReset, timeoutMs, forceTokenRead: false });
     }
 
     if (res.status === 401 || res.status === 403) {

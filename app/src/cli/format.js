@@ -231,11 +231,14 @@ Without --timeout, --wait blocks indefinitely if the download is paused or
 scheduled. Agents should pass --timeout.
 
 PowerShell note:
-  URLs containing "&" are handled automatically by downy.ps1. When invoking
-  downy.cmd or under a Restricted execution policy, prevent cmd.exe from
-  splitting on "&":
-    downy --% add "https://example.com/file?a=1&b=2"
-    downy add '"https://example.com/file?a=1&b=2"'
+  Under PowerShell's default Restricted execution policy, downy resolves to
+  downy.ps1 and is blocked. Either call downy.cmd explicitly (protecting "&"
+  from cmd.exe):
+    downy.cmd --% add "https://example.com/file.zip?a=1&b=2"
+    downy.cmd add '"https://example.com/file.zip?a=1&b=2"'
+  Or enable local scripts once for your user:
+    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+  after which plain downy passes "&" cleanly via downy.ps1.
 
 Output:
   Human (no --wait):    Download ID on a single line
@@ -255,7 +258,7 @@ Examples:
   downy add https://example.com/file.zip
   downy add https://example.com/file.zip -d ./downloads -n out.zip -c 4 -l 2MB/s
   downy add https://example.com/file.zip --wait --timeout 180 --json
-  downy --% add "https://example.com/file?a=1&b=2"`,
+  downy.cmd --% add "https://example.com/file.zip?a=1&b=2"`,
 
   list: `Usage:
   downy list [options]
@@ -322,7 +325,8 @@ Options:
   --all  Pause all active downloads
 
 Output:
-  Human:  "Paused <id> (<state>)." or "Paused all downloads (<count>)."
+  Human:  "Paused <id>." (or "Download <id> is <state>." if not paused), or
+          "Paused all downloads (<count>)."
   JSON:   Download object (single) or { ok: true, action: "pause", all: true, count: number }
 
 Exit codes:
@@ -348,7 +352,8 @@ Options:
   --all  Resume all paused downloads
 
 Output:
-  Human:  "Resumed <id> (<state>)." or "Resumed all paused downloads (<count>)."
+  Human:  "Resumed <id> (<state>)." (or "Download <id> is <state>." if not
+          queued or downloading), or "Resumed all paused downloads (<count>)."
   JSON:   Download object (single) or { ok: true, action: "resume", all: true, count: number }
 
 Exit codes:

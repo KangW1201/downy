@@ -13,6 +13,7 @@ const { Settings } = require("../src/main/settings");
 const { EXIT } = require("../src/cli/errors");
 const { createClient, resolvePort } = require("../src/cli/client");
 const { parseArgs, parseRate } = require("../src/cli/parse");
+const { run: runCliInProcess } = require("../src/cli/downy");
 
 const APP_DIR = path.resolve(__dirname, "..");
 const CLI_PATH = path.join(APP_DIR, "src", "cli", "downy.js");
@@ -903,4 +904,143 @@ if (process.platform === "win32") {
       `Expected fixture server to receive /fast.bin?a=1&b=2 for downy.cmd --%, got: ${fixtures.fullUrls.slice(beforeCmd).join(", ")}`,
     );
   });
+
+  test("downy.cmd --% works under PowerShell Restricted execution policy", async (t) => {
+    const { userDataDir, fixtures } = await startHarness(t);
+    const binDir = path.join(APP_DIR, "bin");
+    const childEnv = {
+      ...process.env,
+      DOWNY_PORT: String(apiPort),
+      DOWNY_USER_DATA: userDataDir,
+      DOWNY_NO_AUTOSTART: "1",
+    };
+    const pathKey = Object.keys(childEnv).find((k) => k.toLowerCase() === "path") || "PATH";
+    childEnv[pathKey] = `${binDir}${path.delimiter}${childEnv[pathKey] || ""}`;
+
+    const ampUrl = `${fixtures.base}/fast.bin?a=1&b=2`;
+    const before = fixtures.fullUrls.length;
+    const res = await runProcess(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Restricted",
+        "-Command",
+        `downy.cmd --% add "${ampUrl}" --name restricted-amp.bin --wait --json`,
+      ],
+      { env: childEnv, cwd: APP_DIR },
+    );
+    assert.equal(res.code, EXIT.OK, res.stderr);
+    const json = parseSingleJson(res.stdout, "restricted downy.cmd stdout");
+    assert.equal(json.state, "done");
+    assert.equal(sha256(fs.readFileSync(json.path)), fixtures.fastHash);
+    assert.ok(
+      fixtures.fullUrls.slice(before).includes("/fast.bin?a=1&b=2"),
+      `Expected fixture server to receive /fast.bin?a=1&b=2, got: ${fixtures.fullUrls.slice(before).join(", ")}`,
+    );
+  });
+
+  test("downy.ps1 Electron fallback preserves URL with & when node is absent from PATH", async (t) => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "downy-cli-fallback-"));
+    t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+
+    fs.cpSync(path.join(APP_DIR, "bin"), path.join(temp, "bin"), { recursive: true });
+    fs.cpSync(path.join(APP_DIR, "src", "cli"), path.join(temp, "src", "cli"), { recursive: true });
+    const electronDest = path.join(temp, "node_modules", "electron", "dist", "electron.exe");
+    fs.mkdirSync(path.dirname(electronDest), { recursive: true });
+    fs.copyFileSync(process.execPath, electronDest);
+
+    const systemRoot = process.env.SystemRoot || "C:\\Windows";
+    const psExe = path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const minimalEnv = {
+      SystemRoot: systemRoot,
+      WINDIR: process.env.WINDIR || systemRoot,
+      PATH: "C:\\Windows\\System32",
+      DOWNY_NO_AUTOSTART: "1",
+    };
+
+    const res = await runProcess(
+      psExe,
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        path.join(temp, "bin", "downy.ps1"),
+        "add",
+        "ftp://x/?a=1&b=2",
+        "--json",
+      ],
+      { env: minimalEnv, cwd: temp },
+    );
+
+    const payload = assertErrorJson(res, EXIT.BAD_URL, "BAD_URL");
+    assert.ok(
+      payload.error.includes("ftp://x/?a=1&b=2"),
+      `Expected error to contain full URL ftp://x/?a=1&b=2, got: ${payload.error}`,
+    );
+  });
+
+  test("downy.ps1 preserves empty --name argument on node path in Windows PowerShell", async () => {
+    const res = await runProcess(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        PS1_SHIM_PATH,
+        "add",
+        "https://example.com/a.bin",
+        "--name",
+        "",
+        "--json",
+      ],
+      { env: { ...process.env, DOWNY_NO_AUTOSTART: "1" }, cwd: APP_DIR },
+    );
+
+    const payload = assertErrorJson(res, EXIT.USAGE, "INVALID_OPTION");
+    assert.match(payload.error, /--name|name/i);
+    assert.doesNotMatch(payload.error, /--json/);
+  });
 }
+
+test("pause and resume human output report actual state for done downloads", async () => {
+  const makeBufferStream = () => {
+    let text = "";
+    return {
+      write(chunk) { text += String(chunk); },
+      value: () => text,
+    };
+  };
+
+  const makeMockClient = (state) => () => ({
+    pause: async ({ id }) => ({ id, state }),
+    resume: async ({ id }) => ({ id, state }),
+    close: () => {},
+  });
+
+  const pauseOut = makeBufferStream();
+  const pauseErr = makeBufferStream();
+  const pauseCode = await runCliInProcess(["pause", "dl-1", "--no-json"], {
+    stdout: pauseOut,
+    stderr: pauseErr,
+    stdoutIsTTY: true,
+    createClient: makeMockClient("done"),
+  });
+  assert.equal(pauseCode, EXIT.OK);
+  assert.equal(pauseErr.value(), "");
+  assert.equal(pauseOut.value(), "Download dl-1 is done.\n");
+
+  const resumeOut = makeBufferStream();
+  const resumeErr = makeBufferStream();
+  const resumeCode = await runCliInProcess(["resume", "dl-1", "--no-json"], {
+    stdout: resumeOut,
+    stderr: resumeErr,
+    stdoutIsTTY: true,
+    createClient: makeMockClient("done"),
+  });
+  assert.equal(resumeCode, EXIT.OK);
+  assert.equal(resumeErr.value(), "");
+  assert.equal(resumeOut.value(), "Download dl-1 is done.\n");
+});

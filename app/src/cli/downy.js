@@ -114,7 +114,7 @@ async function run(argv = [], io = {}) {
         const res = await client.pause(opts.all ? { all: true } : { id: opts.id });
         if (jsonMode) stdout.write(`${JSON.stringify(res)}\n`);
         else if (opts.all) stdout.write(`Paused all downloads (${res.count ?? 0}).\n`);
-        else stdout.write(`Paused ${res.id} (${res.state}).\n`);
+        else stdout.write(res.state === "paused" ? `Paused ${res.id}.\n` : `Download ${res.id} is ${res.state}.\n`);
         return EXIT.OK;
       }
 
@@ -122,7 +122,7 @@ async function run(argv = [], io = {}) {
         const res = await client.resume(opts.all ? { all: true } : { id: opts.id });
         if (jsonMode) stdout.write(`${JSON.stringify(res)}\n`);
         else if (opts.all) stdout.write(`Resumed all paused downloads (${res.count ?? 0}).\n`);
-        else stdout.write(`Resumed ${res.id} (${res.state}).\n`);
+        else stdout.write(res.state === "queued" || res.state === "downloading" ? `Resumed ${res.id} (${res.state}).\n` : `Download ${res.id} is ${res.state}.\n`);
         return EXIT.OK;
       }
 

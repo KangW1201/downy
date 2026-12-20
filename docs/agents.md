@@ -9,13 +9,13 @@ The CLI talks to Downy's local loopback HTTP API at `http://127.0.0.1:9614`, sen
 - Never prompts for confirmation.
 - Never steals window focus.
 - If Downy is not running, the CLI starts it in the system tray (`--tray`) and waits for the API to come up (up to 15 seconds by default). Pass `--no-start` or set `DOWNY_NO_AUTOSTART=1` to fail fast instead.
-- Uses `node` if it is on `PATH`; otherwise runs the CLI through Downy's bundled Electron binary with `ELECTRON_RUN_AS_NODE=1`.
+- Uses `node` if it is on `PATH`; otherwise runs the CLI through Downy's bundled Electron binary with `ELECTRON_RUN_AS_NODE=1`. When Node.js is not installed and `downy.ps1` uses the bundled `Downy.exe` fallback, stdout is redirected so the CLI defaults to JSON; pass `--no-json` for human-readable text.
 
 ## Putting `downy` on PATH
 
 ### Installer (`Downy-Setup-<version>.exe`)
 
-The installer automatically adds `<InstallDir>\resources\bin` to your user `PATH` (`HKCU\Environment\Path`) and broadcasts the change. Open a new terminal to pick it up. Uninstalling removes that entry.
+The installer automatically adds `<InstallDir>\resources\bin` to the installing user's `PATH` (`HKCU\Environment\Path`) and broadcasts the change. Open a new terminal to pick it up. Uninstalling removes that entry. On an all-users install, other accounts need to add `<InstallDir>\resources\bin` to their `PATH` manually.
 
 ### Portable / unpacked build (`win-unpacked`)
 
@@ -37,19 +37,31 @@ if ($parts -notcontains $bin) {
 }
 ```
 
-In Git Bash, MSYS2, or WSL, `resources/bin/downy` is the matching POSIX shell wrapper. Under WSL it prefers Windows `Downy.exe` (via `wslpath` and `WSLENV`) so it reads Windows `%APPDATA%\Downy\api-token` and talks to Windows Downy; Linux `node` on WSL cannot reach `%APPDATA%\Downy`.
+In Git Bash, MSYS2, or WSL, `resources/bin/downy` is the matching POSIX shell wrapper. Under WSL it prefers Windows `Downy.exe` (via `wslpath` and `WSLENV`) so it reads Windows `%APPDATA%\Downy\api-token` and talks to Windows Downy; Linux `node` on WSL cannot reach `%APPDATA%\Downy`. Under WSL, `--dir` must be a Windows path (for example `--dir "$(wslpath -w ./out)"`), since the Windows process receives a `\\wsl.localhost\...` working directory for relative paths.
 
 ### URLs with `&` in PowerShell
 
-`resources\bin` ships `downy.ps1` alongside `downy.cmd`. When PowerShell's execution policy allows local scripts (for example `RemoteSigned`), `downy` resolves to `downy.ps1`, which passes URLs containing `&` cleanly without going through `cmd.exe`.
+`resources\bin` ships `downy.ps1` alongside `downy.cmd`. PowerShell resolves `downy` to `downy.ps1` before `downy.cmd`; under Windows PowerShell's default `Restricted` execution policy, `downy` is blocked with a `PSSecurityException` instead of falling back to `downy.cmd`.
 
-If PowerShell's execution policy is `Restricted` (so `downy` runs `downy.cmd`), or when calling `downy.cmd` directly, protect `&` from `cmd.exe`:
+You have two options:
 
-```powershell
-downy --% add "https://example.com/file.zip?a=1&b=2"
-# or:
-downy add '"https://example.com/file.zip?a=1&b=2"'
-```
+1. Call `downy.cmd` explicitly — and for URLs containing `&`, protect `&` from `cmd.exe`:
+
+   ```powershell
+   downy.cmd --% add "https://example.com/file.zip?a=1&b=2"
+   # or:
+   downy.cmd add '"https://example.com/file.zip?a=1&b=2"'
+   ```
+
+2. Or allow local scripts once for your user:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   ```
+
+   After that, plain `downy add "https://example.com/file.zip?a=1&b=2"` runs via `downy.ps1` and passes `&` cleanly.
+
+Note: PowerShell consumes `--` before `downy.ps1` sees it; use `downy.cmd` if you need to pass `--`.
 
 ### Running from source
 
