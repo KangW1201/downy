@@ -45,7 +45,7 @@ module.exports = [
   },
   {
     basePath: ROOT,
-    files: ["app/src/main/dev.js", "app/test/**/*.js", "app/eslint.config.js"],
+    files: ["app/src/main/dev.js", "app/src/cli/**/*.js", "app/test/**/*.js", "app/eslint.config.js"],
     languageOptions: { ecmaVersion: 2024, sourceType: "commonjs", globals: globals.node },
     rules,
   },
