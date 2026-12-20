@@ -42,7 +42,8 @@ if (!app.requestSingleInstanceLock()) {
   let lastLogin = null;
   let settings, cache, manager, scheduler, extension, updater, installer, prompts;
   let restartForUpdate = false;
-  const startHidden = process.argv.includes("--hidden");
+  const startTray = process.argv.includes("--tray");
+  const startHidden = startTray || process.argv.includes("--hidden");
 
   const icon = (name) => nativeImage.createFromPath(path.join(ASSETS, name));
 
@@ -75,7 +76,7 @@ if (!app.requestSingleInstanceLock()) {
     win.webContents.on("did-start-loading", () => listDelta.reset());
     win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
     win.once("ready-to-show", () => {
-      if (!startHidden || !settings.get().onboarded) win.show(); // the first run always shows the welcome screen
+      if (!startHidden || (!startTray && !settings.get().onboarded)) win.show(); // the first run always shows the welcome screen
     });
     if (testVar("DOWNY_SCREENSHOT")) {
       const shoot = async (n) => {
@@ -268,7 +269,10 @@ if (!app.requestSingleInstanceLock()) {
 
   // downy:// links let the extension start Downy when it is not running.
   if (app.isPackaged) app.setAsDefaultProtocolClient("downy", process.execPath, []);
-  app.on("second-instance", () => show());
+  app.on("second-instance", (_e, argv) => {
+    if (argv.includes("--tray") || argv.includes("--hidden")) return;
+    show();
+  });
 
   app.whenReady().then(async () => {
     const dataDir = app.getPath("userData");
