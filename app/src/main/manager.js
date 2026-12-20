@@ -289,7 +289,7 @@ class Manager extends EventEmitter {
     this.reservedPaths = new Set();
     // Caps all downloads together. A download with a limit of its own also has a Limiter of its own, in its runtime.
     this.limit = new Limiter(this.globalRate());
-    settings.on?.("change", () => this.limitsChanged());
+    settings.on?.("change", () => { this._pubCache.clear(); this.limitsChanged(); });
     this.load();
     this.sweepParts();
     this.ticker = setInterval(() => this.tick(), 500);
@@ -498,7 +498,9 @@ class Manager extends EventEmitter {
       limit: j.limit || 0,
       // yt-dlp cuts a clip out with ffmpeg and prints one progress line at the very end, so the bar has nothing to show until then.
       indeterminate: j.mode === "ytdlp" && !!j.clip && j.status === "downloading" && !j.downloaded,
-      segments, connections: liveConns || (rt?.proc ? this.settings.get().connections : 0),
+      segments, connections: liveConns || (rt?.proc ? (j.connections || this.settings.get().connections) : 0),
+      maxConnections: j.connections || null,
+      targetPath: j.filepath || path.join(this.dirFor(j).abs, this.targetName(j)),
       postProgress: j.postProgress || 0, resumable: j.resumable, note: j.note || "",
       batch: j.batch || null, batchIndex: j.batchIndex || 0, batchAt: j.batchAt || 0, batchMode: j.batch ? j.batchMode || "one" : null,
       scheduled: !!j.onSchedule,
@@ -706,6 +708,16 @@ class Manager extends EventEmitter {
     if (custom.dir && path.isAbsolute(String(custom.dir))) job.customDir = path.resolve(String(custom.dir));
     if (custom.name && cleanName(custom.name)) job.customName = cleanName(custom.name);
     if (job.customName && job.kind === "file" && !job.zip) job.title = job.filename = this.targetName(job);
+    if (custom.connections !== undefined && custom.connections !== null) {
+      const [lo, hi] = LIMITS.connections;
+      const n = Math.round(Number(custom.connections));
+      if (Number.isFinite(n)) job.connections = Math.min(hi, Math.max(lo, n));
+    }
+    if (custom.limit !== undefined && custom.limit !== null) {
+      const [lo, hi] = LIMITS.speedLimit;
+      const n = Math.round(Number(custom.limit));
+      if (Number.isFinite(n) && n > 0) job.limit = Math.min(hi, Math.max(lo, n));
+    }
     if (custom.schedule) Object.assign(job, { status: "scheduled", onSchedule: true });
   }
 
@@ -1707,7 +1719,7 @@ class Manager extends EventEmitter {
       if (!st.path) st.path = path.join(parts, [j.id, st.role, st.part, st.ext || "bin"].filter(Boolean).join("."));
       if (st.segments && !fs.existsSync(st.path)) st.segments = null; // part file was deleted
       await downloadStream(st, {
-        connections: this.settings.get().connections,
+        connections: j.connections || this.settings.get().connections,
         signal: rt.ctrl.signal,
         onBytes: (n) => (rt.bytes += n),
         throttle: (n, signal) => {
@@ -1905,14 +1917,15 @@ class Manager extends EventEmitter {
       }
       if (rt.ctrl.signal.aborted) throw new AbortError();
     }
-    rt.ytConns = s.connections;
-    rt.ytRate = this.ytdlpRate(j, s.connections);
+    const conns = j.connections || s.connections;
+    rt.ytConns = conns;
+    rt.ytRate = this.ytdlpRate(j, conns);
     // yt-dlp would otherwise load a yt-dlp.conf from the save folder given to -P,
     // where anything that downloads into that folder could have put one.
     const args = [
       "--ignore-config",
       "-f", j.selector, "-P", dir, "-P", `temp:${j.tempDir}`, "-o", `${base}.%(ext)s`,
-      "-N", String(s.connections), "--newline", "--progress", "--no-mtime", "--no-warnings",
+      "-N", String(conns), "--newline", "--progress", "--no-mtime", "--no-warnings",
       "--ffmpeg-location", tools.find("ffmpeg"),
       "--progress-template",
       "download:DOWNY|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.format_id)s",

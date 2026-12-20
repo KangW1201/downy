@@ -73,6 +73,7 @@ async function start(t, overrides = {}) {
       cancel: record("manager.cancel"),
       remove: record("manager.remove"),
       clearFinished: record("manager.clearFinished"),
+      ...overrides.manager,
     },
     prompts: {
       openVideo: async (url, option) => (calls.push(["prompts.openVideo", url, option]), { id: "p1" }),
@@ -89,7 +90,10 @@ async function start(t, overrides = {}) {
   const ext = (path, { method = "GET", body, token = TOKEN } = {}) => request(PORT, {
     method, path, body, headers: { Origin: EXT, "X-Downy-Token": token, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
   });
-  return { port: PORT, calls, values, ext };
+  const cli = (path, { method = "POST", body, token = TOKEN } = {}) => request(PORT, {
+    method, path, body, headers: { "X-Downy-Token": token, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+  });
+  return { port: PORT, calls, values, ext, cli };
 }
 
 test("the status page answers plain GETs and does nothing else", async (t) => {
@@ -287,4 +291,197 @@ test("a CORS preflight from the extension is answered", async (t) => {
   assert.equal(res.status, 204);
   assert.equal(res.headers["access-control-allow-origin"], EXT);
   assert.match(res.headers["access-control-allow-headers"], /X-Downy-Token/);
+});
+
+test("CLI requests without Origin need a valid token and do not mark the extension as seen", async (t) => {
+  const { port, cli, calls } = await start(t);
+  const status = await cli("/api/status", { method: "GET" });
+  assert.equal(status.status, 200);
+  assert.equal(status.json.ok, true);
+
+  const pause = await cli("/api/pause", { body: { id: "a" } });
+  assert.equal(pause.status, 200);
+  assert.deepEqual(pause.json, { ok: true });
+
+  const wrong = await cli("/api/pause", { token: "wrong", body: { id: "a" } });
+  assert.equal(wrong.status, 401);
+
+  const noToken = await request(port, { method: "POST", path: "/api/pause", body: { id: "a" } });
+  assert.equal(noToken.status, 403);
+
+  assert.equal(calls.filter((c) => c[0] === "extensionSeen").length, 0);
+});
+
+test("/api/cli/add starts directly without prompts and validates options", async (t) => {
+  const committed = [];
+  const drafts = [];
+  let draftError = null;
+  const { cli, calls } = await start(t, {
+    settings: { confirm: true, warnDuplicates: true, showOnStart: true },
+    have: ["https://files.example/a.zip"],
+    manager: {
+      draftFile: async (spec) => {
+        drafts.push(spec);
+        if (draftError) throw draftError;
+        return { id: "draft1", url: spec.url, filename: spec.filename || "a.zip", expected: 100 };
+      },
+      commit: (draft, custom) => {
+        committed.push({ draft, custom });
+        return { id: "added1", status: "queued", custom };
+      },
+    },
+  });
+
+  const targetDir = process.platform === "win32" ? "D:\\Custom" : "/tmp/custom";
+  const ok = await cli("/api/cli/add", {
+    body: {
+      url: "https://files.example/a.zip",
+      dir: targetDir,
+      name: "renamed.zip",
+      connections: 12,
+      limit: 2048,
+    },
+  });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json, {
+    id: "added1",
+    status: "queued",
+    custom: { dir: targetDir, name: "renamed.zip", connections: 12, limit: 2048 },
+  });
+  assert.deepEqual(drafts[0], { url: "https://files.example/a.zip", filename: "renamed.zip" });
+  assert.equal(calls.filter((c) => c[0] === "prompts.openFile" || c[0] === "show" || c[0] === "extensionSeen").length, 0);
+
+  for (const url of ["", "file:///C:/Windows/win.ini", 42]) {
+    const res = await cli("/api/cli/add", { body: { url } });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.code, "BAD_URL");
+  }
+
+  for (const body of [
+    { url: "https://files.example/a.zip", dir: "relative/dir" },
+    { url: "https://files.example/a.zip", dir: "\\\\server\\share" },
+    { url: "https://files.example/a.zip", dir: "//server/share" },
+    { url: "https://files.example/a.zip", name: "sub/file.zip" },
+    { url: "https://files.example/a.zip", name: "sub\\file.zip" },
+    { url: "https://files.example/a.zip", name: "   " },
+    { url: "https://files.example/a.zip", connections: 0 },
+    { url: "https://files.example/a.zip", connections: 33 },
+    { url: "https://files.example/a.zip", connections: 2.5 },
+    { url: "https://files.example/a.zip", connections: "4" },
+    { url: "https://files.example/a.zip", limit: 512 },
+    { url: "https://files.example/a.zip", limit: -1024 },
+    { url: "https://files.example/a.zip", limit: 1024 ** 4 + 1 },
+    { url: "https://files.example/a.zip", limit: "2048" },
+  ]) {
+    const res = await cli("/api/cli/add", { body });
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.equal(res.json.code, "INVALID_OPTION", JSON.stringify(body));
+  }
+
+  const zeroLimit = await cli("/api/cli/add", { body: { url: "https://files.example/b.zip", limit: 0 } });
+  assert.equal(zeroLimit.status, 200);
+  assert.deepEqual(committed.at(-1).custom, { limit: 0 });
+
+  draftError = new Error("This link opens a web page, not a file");
+  const failed = await cli("/api/cli/add", { body: { url: "https://files.example/page" } });
+  assert.equal(failed.status, 400);
+  assert.equal(failed.json.code, "DOWNLOAD_FAILED");
+  assert.match(failed.json.error, /web page/);
+
+  draftError = new Error("That is not a valid link");
+  const badDraft = await cli("/api/cli/add", { body: { url: "https://files.example/bad" } });
+  assert.equal(badDraft.status, 400);
+  assert.equal(badDraft.json.code, "BAD_URL");
+});
+
+test("/api/cli/pause, /api/cli/resume, and /api/cli/cancel handle single and all operations", async (t) => {
+  const jobs = new Map([
+    ["j1", { id: "j1", status: "downloading" }],
+    ["j2", { id: "j2", status: "queued" }],
+    ["j3", { id: "j3", status: "paused" }],
+  ]);
+  const runtime = new Map();
+  const startRuntime = (j) => {
+    let settle;
+    const done = new Promise((resolve) => {
+      settle = resolve;
+    });
+    runtime.set(j.id, {
+      done,
+      finish: (status) => {
+        setTimeout(() => {
+          j.status = status;
+          runtime.delete(j.id);
+          settle();
+        }, 10);
+      },
+    });
+  };
+  startRuntime(jobs.get("j1"));
+  const { cli, calls } = await start(t, {
+    manager: {
+      jobs,
+      runtime,
+      get: (id) => jobs.get(id),
+      list: () => [...jobs.values()],
+      public: (j) => ({ id: j.id, status: j.status }),
+      pause: (id) => {
+        const j = jobs.get(id);
+        if (j?.status === "downloading") runtime.get(id)?.finish("paused");
+        else if (j?.status === "queued") j.status = "paused";
+      },
+      pauseAll: () => {
+        for (const j of jobs.values()) {
+          if (j.status === "downloading") runtime.get(j.id)?.finish("paused");
+          else if (j.status === "queued") j.status = "paused";
+        }
+      },
+      resume: (id) => {
+        const j = jobs.get(id);
+        if (j?.status === "paused") j.status = "queued";
+      },
+      resumeAll: () => {
+        for (const j of jobs.values()) {
+          if (j.status === "paused") j.status = "queued";
+        }
+      },
+      cancel: (id) => {
+        const j = jobs.get(id);
+        if (j?.status === "downloading") runtime.get(id)?.finish("cancelled");
+        else if (j) j.status = "cancelled";
+      },
+    },
+  });
+
+  for (const path of ["/api/cli/pause", "/api/cli/resume", "/api/cli/cancel"]) {
+    const missing = await cli(path, { body: { id: "nope" } });
+    assert.equal(missing.status, 404, path);
+    assert.equal(missing.json.code, "NOT_FOUND", path);
+
+    const empty = await cli(path, { body: {} });
+    assert.equal(empty.status, 404, path);
+    assert.equal(empty.json.code, "NOT_FOUND", path);
+  }
+
+  const pausedOne = await cli("/api/cli/pause", { body: { id: "j1" } });
+  assert.equal(pausedOne.status, 200);
+  assert.deepEqual(pausedOne.json, { id: "j1", status: "paused" });
+
+  const resumedOne = await cli("/api/cli/resume", { body: { id: "j1" } });
+  assert.equal(resumedOne.status, 200);
+  assert.deepEqual(resumedOne.json, { id: "j1", status: "queued" });
+
+  const pausedAll = await cli("/api/cli/pause", { body: { all: true } });
+  assert.equal(pausedAll.status, 200);
+  assert.deepEqual(pausedAll.json, { ok: true, action: "pause", all: true, count: 2 });
+
+  const resumedAll = await cli("/api/cli/resume", { body: { all: true } });
+  assert.equal(resumedAll.status, 200);
+  assert.deepEqual(resumedAll.json, { ok: true, action: "resume", all: true, count: 3 });
+
+  const cancelled = await cli("/api/cli/cancel", { body: { id: "j2" } });
+  assert.equal(cancelled.status, 200);
+  assert.deepEqual(cancelled.json, { id: "j2", status: "cancelled" });
+
+  assert.equal(calls.filter((c) => c[0] === "extensionSeen").length, 0);
 });

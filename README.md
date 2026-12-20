@@ -44,6 +44,7 @@ All connections across all downloads share one token bucket for the global speed
 - Searches the Finished list by title, file name, site or folder. Press Ctrl+F to jump to it and Esc to clear.
 - Lives in the system tray. Closing the window keeps downloads running. Quit from the tray icon.
 - Can start with Windows (Settings, Start with Windows).
+- Includes a `downy` command-line tool for scripts and AI agents to queue, inspect, pause, resume, cancel, and wait on downloads. See [docs/agents.md](docs/agents.md).
 
 ## Parts
 
@@ -61,6 +62,16 @@ All connections across all downloads share one token bucket for the global speed
   - `content.js` puts it over the YouTube player, and `video.js` over videos on every other site.
   - `background.js` talks to Downy and hands Chrome downloads over to it.
   - `popup.html` lists recent downloads and has the link grabber button.
+
+## Command line (for scripts and AI agents)
+
+Downy ships a `downy` CLI that talks to the same local API. It never prompts or steals focus, and it starts Downy in the system tray if the app is not running.
+
+```powershell
+downy add "https://example.com/archive.zip" --wait --json
+```
+
+See [docs/agents.md](docs/agents.md) for PATH setup, commands, JSON output, and exit codes.
 
 ## Requirements
 

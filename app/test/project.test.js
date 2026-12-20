@@ -69,5 +69,7 @@ test("every call in preload.js has a handler in the main process", () => {
 test("the installer build takes its icon and extension from files that exist", () => {
   assert.ok(fs.existsSync(path.join(APP, pkg.build.win.icon)));
   assert.ok(fs.existsSync(path.join(APP, pkg.main)));
+  assert.ok(fs.existsSync(path.join(APP, pkg.bin.downy)));
+  assert.ok(fs.existsSync(path.join(APP, pkg.build.nsis.include)));
   for (const r of pkg.build.extraResources) assert.ok(fs.existsSync(path.join(APP, r.from)), r.from);
 });

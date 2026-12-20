@@ -4,6 +4,9 @@
   "version": "3.4.2",
   "description": "Downy download manager for YouTube videos",
   "main": "src/main/main.js",
+  "bin": {
+    "downy": "src/cli/downy.js"
+  },
   "private": true,
   "scripts": {
     "start": "electron .",
@@ -32,7 +35,8 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Downy",
-      "artifactName": "Downy-Setup-${version}.exe"
+      "artifactName": "Downy-Setup-${version}.exe",
+      "include": "build/installer.nsh"
     },
     "publish": [
       {
@@ -56,6 +60,14 @@
       {
         "from": "../extension",
         "to": "extension"
+      },
+      {
+        "from": "bin",
+        "to": "bin"
+      },
+      {
+        "from": "src/cli",
+        "to": "cli"
       }
     ]
   },

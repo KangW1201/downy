@@ -1,7 +1,9 @@
-// Local HTTP API on 127.0.0.1:9614 for the Chrome extension.
+// Local HTTP API on 127.0.0.1:9614 for the Chrome extension and CLI.
 const http = require("http");
 const crypto = require("crypto");
+const path = require("path");
 const { isHttpUrl, playlistUrl, buildOptions, publicOptions } = require("./formats");
+const { LIMITS } = require("./settings");
 const { testVar } = require("./dev");
 const { parseGrab } = require("./grab");
 
@@ -9,13 +11,30 @@ const HOST = "127.0.0.1";
 const PORT = Number(testVar("DOWNY_PORT") || 9614);
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 
+const waitRuntime = (rt, ms = 5000) => {
+  if (!rt?.done) return Promise.resolve();
+  let timer;
+  return Promise.race([
+    rt.done.catch(() => {}),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+};
+
+const publicJob = (manager, j) => {
+  if (typeof manager._publicCached === "function") return manager._publicCached(j);
+  if (typeof manager.public === "function") return manager.public(j);
+  return j;
+};
+
 function startServer({ manager, cache, settings, tools, prompts, actions, token, extensionVersion }) {
   // Checking Host blocks DNS rebinding, and checking Origin blocks other websites.
-  // A request with no Origin can only be a GET, and every /api/ call also needs the token.
+  // A request with no Origin must be a GET or carry X-Downy-Token (CLI). Every /api/ call also checks the token.
   const allowed = (req) => {
     if (!ALLOWED_HOSTS.has(req.headers.host)) return false;
     const origin = req.headers.origin;
-    if (!origin) return req.method === "GET";
+    if (!origin) return req.method === "GET" || Boolean(req.headers["x-downy-token"]);
     return origin.startsWith("chrome-extension://");
   };
 
@@ -77,16 +96,16 @@ function startServer({ manager, cache, settings, tools, prompts, actions, token,
       return res.end();
     }
     const url = new URL(req.url, "http://x");
-    const path = url.pathname;
+    const pathname = url.pathname;
     if (req.method === "OPTIONS") {
       res.writeHead(204, {
-        "Access-Control-Allow-Origin": req.headers.origin,
+        ...(req.headers.origin ? { "Access-Control-Allow-Origin": req.headers.origin } : {}),
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, X-Downy-Token",
       });
       return res.end();
     }
-    if (path.startsWith("/api/")) {
+    if (pathname.startsWith("/api/")) {
       // Only a version number counts, so no request can put its own text in the window.
       const ext = url.searchParams.get("ext");
       const v = ext && /^\d+(\.\d+){0,3}$/.test(ext) ? ext : null;
@@ -100,30 +119,32 @@ function startServer({ manager, cache, settings, tools, prompts, actions, token,
         }
         return send(req, res, 401, { error: "This copy of the Downy extension can't talk to Downy. In chrome://extensions, remove it and load the folder Downy shows in Settings, Chrome extension." });
       }
-      // The extension adds its version to every request.
-      actions.extensionSeen(v);
+      // The extension adds its version to every request. CLI requests have no extension Origin.
+      if (req.headers.origin?.startsWith("chrome-extension://")) {
+        actions.extensionSeen(v);
+      }
     }
     try {
       if (req.method === "GET") {
         // Any website can load this page, so it must not do anything (the extension uses POST /api/show).
-        if (path === "/" || path === "/index.html") {
+        if (pathname === "/" || pathname === "/index.html") {
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
           return res.end("<!doctype html><meta charset=utf-8><title>Downy</title><body style='background:#000;color:#a6a3c0;font:14px system-ui;display:grid;place-items:center;height:100vh;margin:0'>Downy is running. You can close this tab.");
         }
-        if (path === "/api/status") {
+        if (pathname === "/api/status") {
           const t = tools.status();
           return send(req, res, 200, {
             ok: true, version: 2, app: true, downloadDir: settings.get().downloadDir,
             ytdlp: !!t.ytdlp, ffmpeg: !!t.ffmpeg, jsRuntime: !!t.jsRuntime,
           });
         }
-        if (path === "/api/downloads") {
+        if (pathname === "/api/downloads") {
           const wantId = url.searchParams.get("id");
           if (wantId) {
             let row = null;
             if (typeof manager.get === "function") {
               const j = manager.get(wantId);
-              if (j) row = typeof manager._publicCached === "function" ? manager._publicCached(j) : manager.public(j);
+              if (j) row = publicJob(manager, j);
             } else {
               row = manager.list().find((d) => d.id === wantId) || null;
             }
@@ -150,7 +171,92 @@ function startServer({ manager, cache, settings, tools, prompts, actions, token,
         return res.end();
       }
       const id = String(data.id || "");
-      switch (path) {
+      switch (pathname) {
+        case "/api/cli/add": {
+          const targetUrl = data.url;
+          if (typeof targetUrl !== "string" || !isHttpUrl(targetUrl)) {
+            return send(req, res, 400, { error: "Downy can only download http and https links", code: "BAD_URL" });
+          }
+          const custom = {};
+          if (data.dir !== undefined && data.dir !== null && data.dir !== "") {
+            if (typeof data.dir !== "string" || !path.isAbsolute(data.dir) || /^(\\\\|\/\/)/.test(data.dir)) {
+              return send(req, res, 400, { error: "Target directory must be an absolute local path", code: "INVALID_OPTION" });
+            }
+            custom.dir = data.dir;
+          }
+          if (data.name !== undefined && data.name !== null && data.name !== "") {
+            // eslint-disable-next-line no-control-regex
+            const cleanedName = typeof data.name === "string" ? data.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "") : "";
+            if (typeof data.name !== "string" || /[\\/]/.test(data.name) || !cleanedName || data.name === "." || data.name === "..") {
+              return send(req, res, 400, { error: "File name must be a valid name without path separators", code: "INVALID_OPTION" });
+            }
+            custom.name = data.name;
+          }
+          if (data.connections !== undefined && data.connections !== null) {
+            const [lo, hi] = LIMITS.connections;
+            if (typeof data.connections !== "number" || !Number.isInteger(data.connections) || data.connections < lo || data.connections > hi) {
+              return send(req, res, 400, { error: "Connections must be an integer between 1 and 32", code: "INVALID_OPTION" });
+            }
+            custom.connections = data.connections;
+          }
+          if (data.limit !== undefined && data.limit !== null) {
+            const [lo, hi] = LIMITS.speedLimit;
+            if (typeof data.limit !== "number" || !Number.isFinite(data.limit) || (data.limit !== 0 && (data.limit < lo || data.limit > hi))) {
+              return send(req, res, 400, { error: "Speed limit must be 0 or between 1024 and 1099511627776 bytes/s", code: "INVALID_OPTION" });
+            }
+            custom.limit = data.limit;
+          }
+          let draft;
+          try {
+            draft = await manager.draftFile({ url: targetUrl, filename: custom.name || "" });
+          } catch (err) {
+            const msg = err?.message || String(err);
+            const code = /not a valid link|http and https/i.test(msg) ? "BAD_URL" : "DOWNLOAD_FAILED";
+            return send(req, res, 400, { error: msg, code });
+          }
+          const added = manager.commit(draft, custom);
+          return send(req, res, 200, added);
+        }
+        case "/api/cli/pause": {
+          if (data.all === true) {
+            const jobs = manager.jobs instanceof Map ? [...manager.jobs.values()] : manager.list();
+            const targets = jobs.filter((j) => j.status === "queued" || j.status === "downloading");
+            const rts = targets.map((j) => manager.runtime?.get(j.id)).filter(Boolean);
+            manager.pauseAll();
+            await Promise.all(rts.map((rt) => waitRuntime(rt)));
+            return send(req, res, 200, { ok: true, action: "pause", all: true, count: targets.length });
+          }
+          const j = id.trim() ? manager.get(id) : null;
+          if (!j) return send(req, res, 404, { error: `Download not found: ${id}`, code: "NOT_FOUND" });
+          const rt = manager.runtime?.get(id);
+          manager.pause(id);
+          await waitRuntime(rt);
+          const updated = manager.get(id) || j;
+          return send(req, res, 200, publicJob(manager, updated));
+        }
+        case "/api/cli/resume": {
+          if (data.all === true) {
+            const count = manager.jobs instanceof Map
+              ? [...manager.jobs.values()].filter((j) => j.status === "paused").length
+              : manager.list().filter((d) => d.status === "paused").length;
+            manager.resumeAll();
+            return send(req, res, 200, { ok: true, action: "resume", all: true, count });
+          }
+          const j = id.trim() ? manager.get(id) : null;
+          if (!j) return send(req, res, 404, { error: `Download not found: ${id}`, code: "NOT_FOUND" });
+          manager.resume(id);
+          const updated = manager.get(id) || j;
+          return send(req, res, 200, publicJob(manager, updated));
+        }
+        case "/api/cli/cancel": {
+          const j = id.trim() ? manager.get(id) : null;
+          if (!j) return send(req, res, 404, { error: `Download not found: ${id}`, code: "NOT_FOUND" });
+          const rt = manager.runtime?.get(id);
+          manager.cancel(id);
+          await waitRuntime(rt);
+          const updated = manager.get(id) || j;
+          return send(req, res, 200, publicJob(manager, updated));
+        }
         case "/api/formats": {
           const url = String(data.url || "");
           if (!isHttpUrl(url)) throw new Error("Downy can only read http and https pages");
