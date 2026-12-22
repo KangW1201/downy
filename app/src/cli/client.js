@@ -436,6 +436,12 @@ function createClient({
     return normalizeDownload(res);
   }
 
+  async function remove(id) {
+    await ensureOnce();
+    const res = await call("POST", "/api/cli/remove", { id: String(id || "") });
+    return normalizeDownload(res);
+  }
+
   async function wait(id, { timeoutMs = 0, pollMs: waitPollMs = pollMs } = {}) {
     await ensureOnce();
     const startedAt = Date.now();
@@ -488,6 +494,7 @@ function createClient({
     pause,
     resume,
     cancel,
+    remove,
     wait,
     close,
   };

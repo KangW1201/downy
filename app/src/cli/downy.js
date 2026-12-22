@@ -133,6 +133,13 @@ async function run(argv = [], io = {}) {
         return EXIT.OK;
       }
 
+      if (parsed.command === "remove") {
+        const d = await client.remove(opts.id);
+        if (jsonMode) stdout.write(`${JSON.stringify(d)}\n`);
+        else stdout.write(`Removed ${d.id}.\n`);
+        return EXIT.OK;
+      }
+
       if (parsed.command === "wait") {
         const waitOpts = opts.timeoutMs != null ? { timeoutMs: opts.timeoutMs } : {};
         const d = await client.wait(opts.id, waitOpts);

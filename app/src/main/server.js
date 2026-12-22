@@ -257,6 +257,17 @@ function startServer({ manager, cache, settings, tools, prompts, actions, token,
           const updated = manager.get(id) || j;
           return send(req, res, 200, publicJob(manager, updated));
         }
+        case "/api/cli/remove": {
+          const j = id.trim() ? manager.get(id) : null;
+          if (!j) return send(req, res, 404, { error: `Download not found: ${id}`, code: "NOT_FOUND" });
+          // manager.remove skips a running download without saying so.
+          if (manager.runtime?.has(id)) {
+            return send(req, res, 409, { error: `Download ${id} is still running. Cancel it first.`, code: "DOWNLOAD_ACTIVE" });
+          }
+          const removed = publicJob(manager, j);
+          manager.remove(id);
+          return send(req, res, 200, removed);
+        }
         case "/api/formats": {
           const url = String(data.url || "");
           if (!isHttpUrl(url)) throw new Error("Downy can only read http and https pages");
