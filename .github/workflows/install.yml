@@ -1,0 +1,43 @@
+# Runs site/install.ps1, the one-command install from the README, on a clean Windows machine
+# and checks that the installed Downy starts. It installs the latest published release.
+name: Install script
+
+on:
+  push:
+    paths:
+      - site/install.ps1
+      - .github/workflows/install.yml
+  pull_request:
+    paths:
+      - site/install.ps1
+      - .github/workflows/install.yml
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the way the README says
+        run: Get-Content site/install.ps1 -Raw | Invoke-Expression
+
+      - name: Check that Downy answers
+        run: |
+          for ($i = 0; $i -lt 60; $i++) {
+            try {
+              $r = Invoke-WebRequest http://127.0.0.1:9614/ -UseBasicParsing -TimeoutSec 5
+              if ($r.Content -match "Downy is running") { Write-Host $r.Content; exit 0 }
+            } catch {}
+            Start-Sleep 1
+          }
+          throw "Downy did not start"
