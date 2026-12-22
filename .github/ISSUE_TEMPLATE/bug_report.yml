@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Downy, the Chrome extension or the CLI doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Say what you did, what you expected, and what Downy did instead. Copy any error text.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it again
+      placeholder: |
+        1. Paste this link
+        2. Click Pause
+        3. Click Resume
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link that fails
+      description: Only if the link is public. Remove tokens and signatures from it, and don't post links from a site you are signed in to.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - Desktop app
+        - Chrome extension
+        - downy command line
+        - Installer or updates
+        - Website or docs
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Downy version
+      description: It is in Settings, About.
+      placeholder: 3.5.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 25H2
+    validations:
+      required: true
