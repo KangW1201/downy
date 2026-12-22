@@ -2,7 +2,8 @@
   "name": "downy",
   "productName": "Downy",
   "version": "3.4.2",
-  "description": "Downy download manager for YouTube videos",
+  "description": "Windows download manager that splits files across connections and saves videos",
+  "license": "MIT",
   "main": "src/main/main.js",
   "bin": {
     "downy": "src/cli/downy.js"
