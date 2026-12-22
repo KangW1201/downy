@@ -115,7 +115,7 @@ downy status "$id" --json
 downy wait "$id" --timeout 600 --json
 ```
 
-### Pause, resume, and cancel
+### Pause, resume, cancel, and remove
 
 ```sh
 downy pause "$id"
@@ -123,6 +123,7 @@ downy resume "$id"
 downy pause --all
 downy resume --all
 downy cancel "$id"
+downy remove "$id"
 ```
 
 ### List downloads
@@ -171,6 +172,7 @@ downy status <id>
 downy pause <id|--all>
 downy resume <id|--all>
 downy cancel <id>
+downy remove <id>
 downy wait <id> [--timeout <sec>]
 ```
 
@@ -180,6 +182,7 @@ downy wait <id> [--timeout <sec>]
 - `pause <id|--all>`: pause one download or every active download.
 - `resume <id|--all>`: resume one download or every paused download.
 - `cancel <id>`: cancel a download.
+- `remove <id>`: take a download off the list. Finished files stay on disk, but an unfinished download loses its partial data. A running download is refused with exit code `1`: cancel it first.
 - `wait <id>`: block until a download reaches `done`, `error`, or `cancelled` (or `--timeout` seconds elapse). Without `--timeout`, waiting blocks indefinitely if a download is paused or scheduled — pass `--timeout` in automated agents.
 
 Download states are: `queued`, `scheduled`, `downloading`, `merging`, `converting`, `paused`, `done`, `error`, `cancelled`.
@@ -208,7 +211,7 @@ JSON mode turns on automatically when stdout is not a TTY. Pass `--json` to forc
 
 ### Download object
 
-Commands that return a download (`add`, `status`, `pause <id>`, `resume <id>`, `cancel`, `wait`) emit an object with these fields (and `list` emits an array of them):
+Commands that return a download (`add`, `status`, `pause <id>`, `resume <id>`, `cancel`, `remove`, `wait`) emit an object with these fields (and `list` emits an array of them):
 
 ```json
 {

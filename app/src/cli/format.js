@@ -149,6 +149,7 @@ Commands:
   pause <id|--all>   Pause one download or all active downloads
   resume <id|--all>  Resume one paused download or all paused downloads
   cancel <id>        Cancel a download
+  remove <id>        Take a download off the list
   wait <id>          Block until a download finishes, fails, or is cancelled
   help [command]     Show help for the CLI or a specific command
 
@@ -204,6 +205,7 @@ Examples:
   downy pause --all
   downy resume abc123
   downy cancel abc123
+  downy remove abc123
   downy wait abc123 --timeout 120 --json`;
 
 const COMMAND_HELP = Object.freeze({
@@ -388,6 +390,31 @@ Exit codes:
 Examples:
   downy cancel abc123
   downy cancel abc123 --json`,
+
+  remove: `Usage:
+  downy remove <id>
+
+Take a download off the list. Finished files stay on disk, but an unfinished
+download loses its partial data. Cancel a running download first.
+
+Arguments:
+  <id>  Download ID to remove (required)
+
+Output:
+  Human:  "Removed <id>."
+  JSON:   Download object as it was before removal:
+${DOWNLOAD_SCHEMA}
+
+Exit codes:
+  0  Success
+  1  Download is still running
+  2  Missing or extra arguments
+  3  App unreachable
+  6  Download ID not found
+
+Examples:
+  downy remove abc123
+  downy remove abc123 --json`,
 
   wait: `Usage:
   downy wait <id> [options]

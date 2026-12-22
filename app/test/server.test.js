@@ -394,6 +394,38 @@ test("/api/cli/add starts directly without prompts and validates options", async
   assert.equal(badDraft.json.code, "BAD_URL");
 });
 
+test("/api/cli/remove removes a stopped download and refuses unknown and running ones", async (t) => {
+  const jobs = new Map([
+    ["done1", { id: "done1", status: "done" }],
+    ["busy1", { id: "busy1", status: "downloading" }],
+  ]);
+  const { cli } = await start(t, {
+    manager: {
+      jobs,
+      runtime: new Map([["busy1", {}]]),
+      get: (id) => jobs.get(id),
+      public: (j) => ({ id: j.id, status: j.status }),
+      remove: (id) => jobs.delete(id),
+    },
+  });
+
+  for (const body of [{ id: "nope" }, {}]) {
+    const missing = await cli("/api/cli/remove", { body });
+    assert.equal(missing.status, 404);
+    assert.equal(missing.json.code, "NOT_FOUND");
+  }
+
+  const busy = await cli("/api/cli/remove", { body: { id: "busy1" } });
+  assert.equal(busy.status, 409);
+  assert.equal(busy.json.code, "DOWNLOAD_ACTIVE");
+  assert.match(busy.json.error, /cancel it first/i);
+
+  const removed = await cli("/api/cli/remove", { body: { id: "done1" } });
+  assert.equal(removed.status, 200);
+  assert.deepEqual(removed.json, { id: "done1", status: "done" });
+  assert.deepEqual([...jobs.keys()], ["busy1"]);
+});
+
 test("/api/cli/pause, /api/cli/resume, and /api/cli/cancel handle single and all operations", async (t) => {
   const jobs = new Map([
     ["j1", { id: "j1", status: "downloading" }],

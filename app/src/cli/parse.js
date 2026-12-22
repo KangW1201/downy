@@ -17,6 +17,7 @@ const COMMANDS = new Set([
   "pause",
   "resume",
   "cancel",
+  "remove",
   "wait",
   "help",
 ]);
@@ -429,7 +430,7 @@ function parseArgs(argv = [], { cwd = process.cwd() } = {}) {
     };
   }
 
-  if (command === "status" || command === "cancel") {
+  if (command === "status" || command === "cancel" || command === "remove") {
     if (positionals.length === 0) {
       throw usageError(`${command} requires an <id> argument.`);
     }
