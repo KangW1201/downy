@@ -353,8 +353,11 @@ class Manager extends EventEmitter {
       // Anything that was running when Downy closed comes back paused. Files on the schedule wait for
       // the next start instead, so a restart outside the schedule's hours never starts them.
       if (ACTIVE.has(j.status) || j.status === "queued") j.status = j.onSchedule ? "scheduled" : j.status === "queued" ? "queued" : "paused";
+      // The lists sort by these times, and subtracting an object that can't become a number throws.
+      if (!Number.isFinite(j.created)) j.created = 0;
+      if (!Number.isFinite(j.finished)) delete j.finished;
       // Older versions had no queue order and started files by when they were added.
-      if (!Number.isFinite(j.order)) j.order = Number(j.created) || 0;
+      if (!Number.isFinite(j.order)) j.order = j.created;
       j.speed = 0;
       j.eta = null;
       this.jobs.set(j.id, j);

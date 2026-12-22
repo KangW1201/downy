@@ -46,6 +46,16 @@ test("Downy starts on any saved list, however broken, and can list and save it",
   }), { numRuns: 300 });
 });
 
+// Number() throws on an object like this one, which JSON can hold.
+test("Downy starts and lists downloads when a saved time is an object that can't become a number", async () => {
+  await withManager([row("a", { created: { toString: 0 }, finished: { toString: 0 } }), row("b")], (m) => {
+    assert.equal(m.jobs.get("a").order, 0);
+    assert.equal(m.jobs.get("a").finished, undefined);
+    assert.equal(m.jobs.get("b").order, 1000);
+    assert.deepEqual(m.list().map((d) => d.id), ["b", "a"]);
+  });
+});
+
 // 9f23943: downloads.json kept the browser's Cookie header in plain text while a download was paused or failed.
 test("a saved cookie header, in any spelling, is gone from disk and memory after Downy starts", async () => {
   const cookieKey = fc.constantFrom("cookie", "Cookie", "COOKIE", "cOoKiE");
