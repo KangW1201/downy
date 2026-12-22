@@ -1,0 +1,47 @@
+# Changelog
+
+What changed for people who use Downy. The Release workflow copies the section for the version it builds into the GitHub release.
+
+## 3.5.0
+
+### Added
+
+- The `downy` command line tool, for scripts and AI agents. It adds, lists, pauses, resumes, cancels and waits for downloads, prints JSON, and starts Downy in the tray when it isn't running. The installer puts it on your PATH. See [docs/agents.md](https://github.com/konik-yt/downy/blob/main/docs/agents.md).
+- A one-command install for PowerShell: `irm https://konik-yt.github.io/downy/install.ps1 | iex`
+- The MIT license, a contributing guide and issue templates.
+
+## 3.4.2
+
+### Added
+
+- Paste several links at once, or drop a `.txt` file of links, and pick which ones to download.
+- Chrome downloads that only work inside the browser finish in Chrome, then move into Downy's folder and Finished list.
+- The [website](https://konik-yt.github.io/downy/), with an interactive simulation of the downloader.
+
+### Fixed
+
+- Downloads from more servers that handle Range requests or redirects badly.
+
+## 3.4.1
+
+### Added
+
+- Grab links to files on this page, in the extension popup.
+- A warning before you download something you already have.
+- Color themes: Original, Ice and Rose.
+
+### Changed
+
+- Downy runs on Electron 45, and long Finished lists render a hundred rows at a time.
+
+## 3.4.0
+
+### Added
+
+- YouTube playlists and channels.
+- Subtitles, embedded in the video or saved as `.srt` files.
+- Speed limits for all downloads together and for each one.
+- A download schedule, with sleep or shut down when it finishes.
+- Search in the Finished tab.
+
+Older versions are on the [releases page](https://github.com/konik-yt/downy/releases).

@@ -128,7 +128,11 @@ jobs:
             echo
             echo "## Changes"
             echo
-            if [ -n "$prev" ]; then
+            # The notes under "## <version>" in CHANGELOG.md, or the commits when there are none.
+            notes=$(awk -v v="$VERSION" '/^## /{on = ($2 == v); next} on' CHANGELOG.md)
+            if [ -n "${notes//[[:space:]]/}" ]; then
+              echo "$notes"
+            elif [ -n "$prev" ]; then
               git log --no-merges --format='- %s' "$prev..HEAD" | grep -v '^- Release v' || echo "- No code changes since $prev."
             else
               echo "First release of the Downy desktop app."
