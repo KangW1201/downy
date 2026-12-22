@@ -9,10 +9,10 @@ const MAX_LINKS = 1000;
 const TYPES = [
   ["archive", "Archives", "zip rar 7z tar gz tgz bz2 xz zst iso img cab"],
   ["program", "Programs", "exe msi msix appx apk dmg pkg deb rpm appimage jar"],
-  ["document", "Documents", "pdf doc docx xls xlsx ppt pptx odt ods odp rtf txt csv epub mobi djvu"],
+  ["document", "Documents", "pdf doc docx xls xlsx ppt pptx odt ods odp rtf txt csv md epub mobi azw3 djvu cbz cbr"],
   ["video", "Video", "mp4 mkv webm avi mov wmv flv m4v ts mpg mpeg 3gp"],
-  ["audio", "Audio", "mp3 m4a aac flac wav ogg opus wma"],
-  ["image", "Images", "jpg jpeg png gif webp bmp tif tiff svg avif heic psd"],
+  ["audio", "Audio", "mp3 m4a aac flac wav ogg opus wma aiff mid"],
+  ["image", "Images", "jpg jpeg png gif webp bmp tif tiff svg avif heic psd jxl"],
 ];
 const TYPE_OF = new Map(TYPES.flatMap(([id, , exts]) => exts.split(" ").map((x) => [x, id])));
 // Links to these are web pages, not files.
