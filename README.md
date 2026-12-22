@@ -2,7 +2,23 @@
 
 # Downy
 
-A download manager for Windows in the style of IDM. Downy splits each file into segments, downloads them over several connections at once, and saves its progress to disk every second, so a paused or interrupted download picks up where it stopped, even after a crash or a Windows restart. A Chrome extension hands Chrome's downloads over to the desktop app.
+A free Windows download manager that splits each file across 8 connections, resumes after a crash, and saves videos from YouTube and the other sites yt-dlp supports.
+
+![Downy downloading a YouTube video and an installer at once, pausing and resuming one of them](docs/demo.gif)
+
+[![Check](https://github.com/konik-yt/downy/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/konik-yt/downy/actions/workflows/check.yml)
+[![Latest release](https://img.shields.io/github/v/release/konik-yt/downy)](https://github.com/konik-yt/downy/releases/latest)
+[![MIT license](https://img.shields.io/github/license/konik-yt/downy)](LICENSE)
+
+Install it from PowerShell:
+
+```powershell
+irm https://konik-yt.github.io/downy/install.ps1 | iex
+```
+
+[Try the live demo](https://konik-yt.github.io/downy/), a simulation of the downloader that runs in your browser. You can pause it, limit its speed and restart it. It downloads nothing.
+
+The command runs [site/install.ps1](site/install.ps1). It downloads the latest release, checks its SHA-512, installs it for your user, and adds `yt-dlp`, `ffmpeg` and Deno with winget when they are missing. The setup exe is not code signed. Then [add the Chrome extension](#install), which Chrome only allows by hand.
 
 ## How the downloader works
 
@@ -82,7 +98,7 @@ When any of them is missing, Downy offers to install it with winget (`yt-dlp.yt-
 
 ## Install
 
-Each step has a short clip that shows what to click.
+If you used the command at the top, start at step 3. Each step has a short clip that shows what to click.
 
 1. Open the [latest release](https://github.com/konik-yt/downy/releases/latest) and download `Downy-Setup-<version>.exe`. The exe is not code signed, so Windows SmartScreen may warn you. Click "More info", then "Run anyway".
 
@@ -137,7 +153,13 @@ For testing, `DOWNY_USER_DATA` points Downy at a separate settings and history f
 
 A yt-dlp from somewhere other than winget is not upgraded by Downy. Keep it current with `yt-dlp -U`.
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, the checks and where things are. Issues labelled [good first issue](https://github.com/konik-yt/downy/labels/good%20first%20issue) are a good place to start, and questions go in [Discussions](https://github.com/konik-yt/downy/discussions).
+
 ## Releasing
+
+Write the notes in `CHANGELOG.md` under a heading with the new version, like `## 3.5.0`, and push. The workflow copies that section into the release. Without one, it lists the commits.
 
 The Release workflow in `.github/workflows/release.yml` builds the installer on GitHub and publishes them as a release. Start it from the Actions tab (Release, then "Run workflow") or with:
 
@@ -154,3 +176,7 @@ If the version in `app/package.json` has no release yet, the workflow releases t
 ## Credits
 
 The pixel sky background, the grid and the glass styles come from the Nyx theme for [T3 Code](https://github.com/pingdotgg/t3code), made by [Deepu (@Deepusleepy)](https://github.com/Deepusleepy). Thanks to Deepu for the art.
+
+## License
+
+[MIT](LICENSE)
