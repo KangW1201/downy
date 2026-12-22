@@ -2,6 +2,12 @@
 
 What changed for people who use Downy. The Release workflow copies the section for the version it builds into the GitHub release.
 
+## Unreleased
+
+### Added
+
+- The link grabber now groups AZW3, CBZ, CBR and Markdown files under Documents, JXL under Images, and AIFF and MID under Audio.
+
 ## 3.5.0
 
 ### Added

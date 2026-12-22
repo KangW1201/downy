@@ -16,6 +16,13 @@ test("classify keeps links to files and sorts them by type", () => {
   }
 });
 
+test("classify groups books, comics, Markdown, JPEG XL and audio links", () => {
+  const types = { azw3: "document", cbz: "document", cbr: "document", md: "document", jxl: "image", aiff: "audio", mid: "audio" };
+  for (const [ext, type] of Object.entries(types)) {
+    assert.equal(classify(`https://example.com/file.${ext}`).type, type, ext);
+  }
+});
+
 test("parseGrab drops repeats and pages, counts each type and caps the list", () => {
   const g = parseGrab({ url: "https://www.files.example/list", title: "  Driver downloads " }, [
     { url: "https://files.example/a.zip", text: "Get   the archive" },
