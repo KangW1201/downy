@@ -57,7 +57,7 @@ All connections across all downloads share one token bucket for the global speed
   Videos\             videos from every other site, sorted the same way
     720p\  1080p\  Best\ ...
   ```
-- Searches the Finished list by title, file name, site or folder. Press Ctrl+F to jump to it and Esc to clear.
+- Searches the Finished and Failed lists by title, file name, site or folder. Press Ctrl+F to jump to the search and Esc to clear.
 - Lives in the system tray. Closing the window keeps downloads running. Quit from the tray icon.
 - Can start with Windows (Settings, Start with Windows).
 - Includes a `downy` command-line tool for scripts and AI agents to queue, inspect, pause, resume, cancel, and wait on downloads. See [docs/agents.md](docs/agents.md).

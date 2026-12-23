@@ -11,7 +11,7 @@ const state = {
   toolsMode: "first", // "first" run, "missing" at a later start, or "settings"
   tab: "downloads", // "downloads", "done" or "failed"
   folder: null, // a folder picked on the Finished tab, such as "YouTube/1080p"
-  query: "", // search text on the Finished tab
+  query: "", // search text on the Finished and Failed tabs
   terms: [], // parsed terms of state.query
   picker: null, // { url, info, trim, clip, error, run, seq }
   rows: new Map(), // row parts by download id
@@ -249,7 +249,7 @@ function fieldsOf(d) {
   return entry.fields;
 }
 
-const searching = () => state.tab === "done" && state.terms.length > 0;
+const searching = () => state.tab !== "downloads" && state.terms.length > 0;
 // fieldsOf and parseQuery both give lower case already, so this is matchFields without folding every field again.
 const found = (d) => {
   const fields = fieldsOf(d);
@@ -455,7 +455,8 @@ function groups(view, snap) {
     return out;
   }
   if (view === "failed") {
-    const items = (snap ? [...snap.failed] : state.downloads.filter((d) => FAILED.has(d.status))).sort(newest);
+    const src = snap ? snap.failed : state.downloads.filter((d) => FAILED.has(d.status));
+    const items = (searching() ? src.filter(found) : [...src]).sort(newest);
     return items.length ? [{ id: "failed", key: "failed", label: "Failed", plain: true, items }] : [];
   }
   const shown = state.batchList.filter(batchShown);
@@ -889,22 +890,21 @@ function renderViewHead(view, snap) {
   if (head.hidden) return;
   const done = snap.done;
   const match = searching();
-  const folderDone = view === "done" ? (state.folder ? done.filter((d) => inFolder(d, state.folder)) : done) : [];
-  const items = view === "done" ? (match ? folderDone.filter(found) : folderDone) : snap.failed;
+  const pool = view === "failed" ? snap.failed : state.folder ? done.filter((d) => inFolder(d, state.folder)) : done;
+  const items = match ? pool.filter(found) : pool;
   $("viewTitle").textContent = view === "done" ? (state.folder ? folderLabel(state.folder) : "Finished") : "Failed";
   const bytes = view === "done" ? sum(items, (d) => d.expected) : 0;
-  if (view === "done" && match) {
-    const count = folderDone.length ? `${items.length.toLocaleString()} of ${folderDone.length.toLocaleString()} ${folderDone.length === 1 ? "file" : "files"}` : "";
+  if (match) {
+    const count = pool.length ? `${items.length.toLocaleString()} of ${pool.length.toLocaleString()} ${pool.length === 1 ? "file" : "files"}` : "";
     $("viewMeta").textContent = count ? [count, bytes ? size(bytes) : ""].filter(Boolean).join(", ") : "";
   } else {
     $("viewMeta").textContent = items.length ? [files(items.length), bytes ? size(bytes) : ""].filter(Boolean).join(", ") : "";
   }
-  $("searchBox").hidden = view !== "done";
-  if (view === "done") {
-    const input = $("search");
-    if (document.activeElement !== input && input.value !== state.query) input.value = state.query;
-    $("searchClear").hidden = !state.query;
-  }
+  const input = $("search");
+  if (document.activeElement !== input && input.value !== state.query) input.value = state.query;
+  input.placeholder = view === "done" ? "Search finished files" : "Search failed files";
+  input.setAttribute("aria-label", input.placeholder);
+  $("searchClear").hidden = !state.query;
 
   const a = [];
   const ids = () => items.map((d) => d.id);
@@ -919,7 +919,8 @@ function renderViewHead(view, snap) {
     }
   } else if (view === "failed") {
     const errors = items.filter((d) => d.status === "error");
-    if (errors.length) a.push([errors.length > 1 ? "Retry all" : "Retry", "retry", () => errors.forEach((d) => call(downy.resume, d.id).catch(() => {}))]);
+    // While searching, only the files that match are retried, so the button says how many.
+    if (errors.length) a.push([errors.length < 2 ? "Retry" : match ? `Retry ${files(errors.length)}` : "Retry all", "retry", () => errors.forEach((d) => call(downy.resume, d.id).catch(() => {}))]);
     if (pickable.length > 1) a.push(["Download one by one", "list", () => startSelect(pickable.map((d) => d.id))]);
     if (items.length) a.push(["Clear from list", "trash", () => call(downy.remove, ids())]);
   } else {
@@ -1416,7 +1417,7 @@ function makeMini(d) {
 
 // ctx.place is the row's place in its section, ctx.start the seconds until a waiting file starts.
 function updateMini(r, d, ctx) {
-  const highlight = searching() && d.status === "done";
+  const highlight = searching() && (d.status === "done" || FAILED.has(d.status));
   const marks = highlight ? state.terms.join(" ") : "";
   const selOn = !!state.select && canPick(d);
   const selChecked = selOn && state.select.ids.has(d.id);
@@ -1473,7 +1474,7 @@ function updateMini(r, d, ctx) {
   if (d.status === "queued") key = `q|${ctx.place}`;
   else if (d.status === "scheduled") key = `s|${scheduleWhen()}`;
   else if (d.status === "done") key = highlight ? `d|${savedIn(d)}|${marks}|${d.filename || ""}|${d.url || ""}|${d.title || ""}` : `d|${savedIn(d)}`;
-  else key = `${d.status}|${d.error}`;
+  else key = `${d.status}|${d.error}|${marks}`;
   if (r.stateKey !== key) {
     r.stateKey = key;
     if (d.status === "queued") setPlace(r, ctx.place);
@@ -1496,7 +1497,13 @@ function updateMini(r, d, ctx) {
     } else {
       const [ic, text] = statusLine(d);
       r.state.innerHTML = d.status === "done" ? "" : icon(ic);
-      r.state.append(el("span", "", text));
+      const span = el("span", "", text);
+      const site = highlight ? siteOf(d.url) : "";
+      if (findTerms(site, state.terms).length) {
+        span.append(", from ");
+        markText(span, site, state.terms);
+      }
+      r.state.append(span);
       r.state.title = d.status === "error" ? text : "";
     }
   }
@@ -2194,6 +2201,7 @@ function reveal(id) {
   const d = state.byId.get(id) || state.downloads.find((x) => x.id === id);
   if (!d) return;
   if (state.tab !== tabOf(d) || state.folder) openTab(tabOf(d));
+  if (searching() && !found(d)) clearSearch();
   const g = groups(viewOf()).find((x) => x.items.some((y) => y.id === id));
   if (g && g.items.findIndex((y) => y.id === id) >= CAP_SHOW && g.items.length > CAP_OVER && !prefs.expanded.has(g.id)) {
     prefs.expanded.add(g.id);
@@ -2591,7 +2599,7 @@ function wire() {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
       if (document.querySelector("dialog[open]")) return;
       e.preventDefault();
-      openTab("done", state.tab === "done" ? state.folder : null);
+      if (state.tab === "downloads") openTab("done");
       const input = $("search");
       input.focus();
       input.select();
@@ -2604,7 +2612,7 @@ function wire() {
     } else if (state.select && !document.querySelector("dialog[open]")) {
       if (e.target === $("search")) e.preventDefault();
       endSelect();
-    } else if (viewOf() === "done" && !document.querySelector("dialog[open]")) {
+    } else if (state.tab !== "downloads" && !document.querySelector("dialog[open]")) {
       if (state.query) {
         e.preventDefault();
         clearSearch(document.activeElement === $("search"));

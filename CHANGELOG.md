@@ -6,6 +6,7 @@ What changed for people who use Downy. The Release workflow copies the section f
 
 ### Added
 
+- The Failed tab has a search box, like Finished. While you search, the retry button retries only the files that match.
 - `downy remove <id>` takes a download off the list from the command line.
 - The link grabber now groups AZW3, CBZ, CBR and Markdown files under Documents, JXL under Images, and AIFF and MID under Audio.
 

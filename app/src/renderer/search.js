@@ -1,4 +1,4 @@
-// Search helpers for the Finished tab.
+// Search helpers for the Finished and Failed tabs.
 
 window.parseQuery = (text) => {
   const seen = new Set();
