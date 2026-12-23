@@ -8,6 +8,7 @@ What changed for people who use Downy. The Release workflow copies the section f
 
 - `downy remove <id>` takes a download off the list from the command line.
 - The link grabber now groups AZW3, CBZ, CBR and Markdown files under Documents, JXL under Images, and AIFF and MID under Audio.
+- Ctrl+1, Ctrl+2 and Ctrl+3 switch to Downloads, Finished and Failed.
 
 ## 3.5.0
 

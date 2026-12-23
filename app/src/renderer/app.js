@@ -2597,6 +2597,12 @@ function wire() {
       input.select();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && ["1", "2", "3"].includes(e.key)) {
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      openTab(TABS[e.key - 1].id);
+      return;
+    }
     if (e.key !== "Escape") return;
     if (state.picker) {
       if (e.target === $("search")) e.preventDefault();
